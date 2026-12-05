@@ -1,6 +1,7 @@
 // Rutas en español que consume la app móvil (Expo). Respuestas listas para mostrar.
 import { Router } from 'express';
 import os from 'node:os';
+import { obtenerEstadoMqtt } from '../mqtt_estado.js';
 import {
   ErrorApi, actividadDeBorrador, actividadMovil, comandoDeMovil, detalleSensor, invernaderoMovil,
   medicionesActual, notificacionAlerta, nodoRed, perfilMovil, resumenActividades, resumenActuadores,
@@ -20,7 +21,7 @@ const cuerpo = (req) => {
 const texto = (v, max) => typeof v === 'string' && v.length > 0 && v.length <= max;
 const buscar = (mapa, clave) => (typeof clave === 'string' && Object.hasOwn(mapa, clave) ? mapa[clave] : undefined);
 
-export function rutasMovil({ datos, ahora }) {
+export function rutasMovil({ datos, ahora, estadoMqtt = obtenerEstadoMqtt }) {
   const r = Router();
   const sensorOr404 = async (ctx, id) => {
     const filas = await datos.ultimas(ctx);
@@ -174,13 +175,14 @@ export function rutasMovil({ datos, ahora }) {
     }
     const latencyMs = nube ? Date.now() - t0 : 0;
     const ip = Object.values(os.networkInterfaces()).flat().find((i) => i && i.family === 'IPv4' && !i.internal)?.address ?? '127.0.0.1';
+    const apiUrl = process.env.PUBLIC_API_URL?.replace(/\/$/, '') || `${req.protocol}://${req.get('host')}`;
     const t = ahora();
     res.json({
       mode: 'real',
       synced: nodos.length > 0 && nodos.every((n) => n.en_linea),
       gateway: {
         band: 'WiFi 2.4 GHz',
-        apiUrl: `${req.protocol}://${req.get('host')}`,
+        apiUrl,
         ip,
         mac: 'N/D',
         port: String(req.socket.localPort ?? ''),
@@ -189,6 +191,7 @@ export function rutasMovil({ datos, ahora }) {
       },
       nodes: nodos.map((n) => nodoRed(n, t)),
       cloudSync: nube,
+      mqtt: estadoMqtt(),
     });
   });
 

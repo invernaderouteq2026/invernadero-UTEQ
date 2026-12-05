@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Badge, Card, ErrorState, IconBox, LoadingState } from '../../components/common';
 import { ActuatorCard, KillSwitchPanel } from '../../components/actuators';
@@ -31,13 +31,16 @@ export function ActuatorsScreen() {
       );
       try {
         await request();
-      } catch {
+      } catch (e) {
         setData((d) =>
           d && previous ? { ...d, actuators: d.actuators.map((a) => (a.id === id ? previous! : a)) } : d,
         );
+        Alert.alert('Error', e instanceof Error ? e.message : 'No se pudo actualizar el actuador.');
+      } finally {
+        await refresh();
       }
     },
-    [setData],
+    [setData, refresh],
   );
 
   const onToggle = (id: string, on: boolean) => patch(id, { on }, () => setActuatorPower(id, on));
@@ -47,9 +50,16 @@ export function ActuatorsScreen() {
     setData((d) =>
       d ? { ...d, actuators: d.actuators.map((a) => (a.id === id && a.kind === 'light' ? { ...a, pwm } : a)) } : d,
     );
-  const onPwmCommit = (id: string) => {
+  const onPwmCommit = async (id: string) => {
     const a = data?.actuators.find((x) => x.id === id);
-    if (a?.kind === 'light') void setLightPwm(id, a.pwm);
+    if (a?.kind !== 'light') return;
+    try {
+      await setLightPwm(id, a.pwm);
+    } catch (e) {
+      Alert.alert('Error', e instanceof Error ? e.message : 'No se pudo ajustar la intensidad de luz.');
+    } finally {
+      await refresh();
+    }
   };
 
   const onFanLevel = (id: string, level: FanLevel) =>
@@ -69,8 +79,11 @@ export function ActuatorsScreen() {
             }
           : d,
       );
+    } catch (e) {
+      Alert.alert('Error', e instanceof Error ? e.message : 'No se pudo ejecutar la parada de emergencia.');
     } finally {
       setStopping(false);
+      await refresh();
     }
   };
 

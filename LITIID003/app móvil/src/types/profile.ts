@@ -6,6 +6,7 @@ export interface UserProfile {
   role: string; // Estudiante de Agronomía • 8vo Semestre
   faculty: string;
   avatarUrl?: string;
+  token?: string;
   stats: { label: string; value: string }[];
 }
 

@@ -53,10 +53,13 @@ const datos = {
   }),
   estadoNodos: async () => [{ codigo: 'invernadero_albahaca_01', ultima_conexion: hace(30), en_linea: true, firmware_version: '1.2.0' }],
   upsertUmbral: registrar('upsertUmbral'),
-  reglas: async () => [{ id: 1, nombre: 'Riego si suelo seco', estado_disparador: 'SECO', actuador_id: 1, accion: 'ENCENDER', actuador: 'Bomba de riego' }],
+  reglas: async () => [{ id: 1, nombre: 'Riego si suelo seco', estado_disparador: 'SECO', actuador_id: 1, accion: 'ENCENDER', duracion_s: 10, espera_s: 300, prioridad: 4, activa: true, actuador: 'Bomba de riego', actuador_codigo: 'ACT-BOMBA-01' }],
+  crearRegla: async (ctx, f) => (llamadas.push(['crearRegla', f]), { id: 88, ...f }),
   actuadores: async () => ACTUADORES,
   comandos: async () => [{ id: 10, actuador_id: 1, accion: 'ENCENDER', duracion_s: 300, valor: null, estado: 'PENDIENTE', creado_en: hace(60) }],
   prediccion: async () => null,
+  predicciones: async () => [{ id: 5, nodo_id: 1, variable_id: 7, modelo: 'asesor-v1', tipo: 'RECOMENDACION', generado_en: hace(30), objetivo_en: null, valor: 36.2, confianza: 0.85, detalle: { mensaje: 'Riego preventivo sugerido' } }],
+  estadosSensor: async () => [{ codigo: 'RIEGO_NECESARIO', categoria: 'ALERTA', descripcion: 'Humedad baja', accion_sugerida: 'Regar' }],
   crearComando: async (ctx, f) => (llamadas.push(['crearComando', f]), { id: 99, estado: 'PENDIENTE' }),
   detenerTodo: registrar('detenerTodo'),
   calibrar: async (ctx, codigo, c) => (llamadas.push(['calibrar', codigo, c]), codigo === 'NOPE' ? Promise.reject(new ErrorApi(404, 'x')) : { ok: true }),
@@ -346,7 +349,8 @@ describe('contrato web /api/v1', () => {
     const r = await pedir('PUT', '/api/v1/sensors/calibration', { sensor_code: 'SENS-SOIL-01', raw_dry_point: 3140, raw_wet_point: 1280, offset_linear: 1.5 });
     assert.equal(r.status, 200);
     assert.equal(r.json.status, 'success');
-    assert.deepEqual(llamadas[0].slice(1), ['SENS-SOIL-01', { aire_crudo: 3140, agua_crudo: 1280, offset: 1.5 }]);
+    assert.deepEqual(llamadas[0].slice(1), ['SENS-SOIL-01',
+      { propuesta_calibracion: { aire_crudo: 3140, agua_crudo: 1280, offset: 1.5, solicitada_en: AHORA.toISOString() } }]);
     for (const [seco, mojado] of [['a', 1], [5000, 1280], [3140.5, 1280], [1280, 3140], [1280, 1280]])
       assert.equal((await pedir('PUT', '/api/v1/sensors/calibration', { sensor_code: 'SENS-SOIL-01', raw_dry_point: seco, raw_wet_point: mojado })).status, 400, `${seco}/${mojado}`);
     assert.equal((await pedir('PUT', '/api/v1/sensors/calibration', { sensor_code: 'NOPE', raw_dry_point: 3000, raw_wet_point: 1000 })).status, 404);
@@ -368,6 +372,44 @@ describe('contrato web /api/v1', () => {
     });
     for (const q of ['severity=x', 'severity=manual,x', 'severity=', 'page=0', 'per_page=abc', 'page=1.5', 'from=ayer', 'from=2026-11-18&to=2026-11-17'])
       assert.equal((await pedir('GET', '/api/v1/audit/logs?' + q)).status, 400, q);
+  });
+
+  test('health, rules (GET/POST), ai/latest y states', async () => {
+    const h = await pedir('GET', '/health');
+    assert.equal(h.status, 200);
+    assert.equal(h.json.ok, true);
+    assert.equal(h.json.schema, 'inv');
+    assert.equal(h.json.db.ok, true);
+    assert.equal(typeof h.json.mqtt.conectado, 'boolean');
+
+    const rules = await pedir('GET', '/api/v1/rules');
+    assert.equal(rules.status, 200);
+    assert.equal(rules.json.data[0].actuador_codigo, 'ACT-BOMBA-01');
+
+    llamadas.length = 0;
+    const postRule = await pedir('POST', '/api/v1/rules', {
+      nombre: 'Regla web prueba',
+      estado_disparador: 'RIEGO_NECESARIO',
+      actuator_code: 'ACT-BOMBA-01',
+      accion: 'ENCENDER',
+      duracion_s: 15,
+      espera_s: 300,
+      prioridad: 5,
+    });
+    assert.equal(postRule.status, 201);
+    assert.equal(postRule.json.data.id, 88);
+    assert.equal(llamadas[0][0], 'crearRegla');
+
+    assert.equal((await pedir('POST', '/api/v1/rules', { nombre: '', estado_disparador: 'OK', actuator_code: 'ACT-BOMBA-01', accion: 'ENCENDER' })).status, 400);
+    assert.equal((await pedir('POST', '/api/v1/rules', { nombre: 'x', estado_disparador: 'OK', actuator_code: 'NOPE', accion: 'APAGAR' })).status, 404);
+
+    const ai = await pedir('GET', '/api/v1/ai/latest');
+    assert.equal(ai.status, 200);
+    assert.equal(ai.json.data[0].modelo, 'asesor-v1');
+
+    const st = await pedir('GET', '/api/v1/states');
+    assert.equal(st.status, 200);
+    assert.equal(st.json.data[0].codigo, 'RIEGO_NECESARIO');
   });
 });
 

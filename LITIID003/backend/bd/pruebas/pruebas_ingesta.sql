@@ -215,8 +215,8 @@ BEGIN
                    '2026-11-01 11:00:00+00', '2026-11-01 13:00:00+00', interval '1 hour')) = 9, 'fn_historico';
     ASSERT (SELECT count(*) FROM inv.v_dataset_ia) = 3, 'v_dataset_ia: 1 fila por paquete procesado';
     ASSERT (SELECT hubo_falla_hw FROM inv.v_dataset_ia WHERE tomado_en = '2026-11-01 12:00:10+00'), 'v_dataset_ia: falla HW';
-    ASSERT (SELECT alertas_abiertas = 4 AND intervalo_ms = 5000 AND firmware_version = '1.0'
-               AND topic_telemetria = 'invernadero/albahaca_01/telemetria'
+    ASSERT (SELECT alertas_abiertas = 4 AND intervalo_ms = 15000 AND firmware_version = '1.0'
+               AND topic_telemetria = 'invernadero/albahaca/invernadero_albahaca_01/telemetria'
               FROM inv.v_estado_nodo), 'v_estado_nodo';
 END $$;
 
@@ -230,10 +230,10 @@ SELECT set_config('request.jwt.claims',
 DO $$
 DECLARE c bigint;
 BEGIN
-    ASSERT inv.fn_detener_todo('Prueba de paro') = 1, 'fn_detener_todo debía crear 1 comando (1 actuador)';
+    ASSERT inv.fn_detener_todo('Prueba de paro') = (SELECT count(*) FROM inv.actuador), 'fn_detener_todo debía crear 1 comando por actuador';
     ASSERT (SELECT bool_and(modo = 'MANUAL') FROM inv.actuador), 'fn_detener_todo no pasó a MANUAL';
     ASSERT (SELECT count(*) FROM inv.comando_actuador c JOIN inv.usuario u ON u.id = c.usuario_id
-             WHERE c.origen = 'MANUAL' AND c.accion = 'APAGAR' AND u.nombre = 'Admin Prueba') = 1,
+             WHERE c.origen = 'MANUAL' AND c.accion = 'APAGAR' AND u.nombre = 'Admin Prueba') = (SELECT count(*) FROM inv.actuador),
            'fn_detener_todo: comando sin usuario';
 
     -- comando manual con nivel; usuario_id lo pone el DEFAULT
@@ -275,7 +275,7 @@ BEGIN
     ASSERT d IS NULL, 'solo los comandos MANUAL toman la duración de la regla';
 
     INSERT INTO inv.regla_automatizacion (nombre, estado_disparador, actuador_id, accion, duracion_s, prioridad)
-    VALUES ('Riego corto de prueba', 'SOMBRA_EXCESIVA', b, 'ENCENDER', 20, 5);
+    VALUES ('Riego corto de prueba', 'SOMBRA_EXCESIVA', b, 'ENCENDER', 20, 3);
     INSERT INTO inv.comando_actuador (actuador_id, accion, origen) VALUES (b, 'ENCENDER', 'MANUAL') RETURNING duracion_s INTO d;
     ASSERT d = 20, 'debía ganar la regla de menor prioridad';
 

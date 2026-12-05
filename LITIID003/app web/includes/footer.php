@@ -48,7 +48,9 @@
             toast.classList.add('bg-slate-800');
         }
 
-        toast.innerHTML = `<span>${message}</span>`;
+        const textSpan = document.createElement('span');
+        textSpan.textContent = message === null || message === undefined ? '' : String(message);
+        toast.appendChild(textSpan);
         container.appendChild(toast);
 
         // Animar entrada

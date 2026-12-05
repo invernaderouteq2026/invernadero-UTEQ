@@ -692,6 +692,18 @@ BEGIN
     DO UPDATE SET ultima_vez_en = EXCLUDED.ultima_vez_en,
                   ocurrencias   = al.ocurrencias + 1;
 
+    -- Sincronizar estado reportado de actuadores si viene en el JSON (ej. firmware autónomo)
+    IF jsonb_typeof(p_payload -> 'actuadores') = 'object' THEN
+        UPDATE inv.actuador a
+           SET encendido      = (upper(btrim(act.val ->> 'estado')) = 'ENCENDIDO'),
+               actualizado_en = greatest(a.actualizado_en, p_recibido_en)
+          FROM jsonb_each(p_payload -> 'actuadores') AS act(cod, val)
+         WHERE a.nodo_id = v_nodo_id
+           AND a.codigo = act.cod
+           AND jsonb_typeof(act.val) = 'object'
+           AND upper(btrim(coalesce(act.val ->> 'estado', ''))) IN ('ENCENDIDO', 'APAGADO');
+    END IF;
+
     UPDATE inv.nodo
        SET ultima_conexion = greatest(coalesce(ultima_conexion, p_recibido_en), p_recibido_en)
      WHERE id = v_nodo_id;
@@ -1099,7 +1111,7 @@ SELECT 'Invernadero Albahaca 01', 100, 60, id FROM inv.cultivo WHERE codigo = 'a
 
 INSERT INTO inv.nodo (codigo, invernadero_id, placa, firmware_version, topic_telemetria, topic_comandos, intervalo_ms)
 SELECT 'invernadero_albahaca_01', id, 'esp32doit-devkit-v1', '1.0',
-       'invernadero/albahaca_01/telemetria', 'invernadero/albahaca_01/comandos', 5000
+       'invernadero/albahaca/invernadero_albahaca_01/telemetria', 'invernadero/albahaca/invernadero_albahaca_01/comandos', 15000
   FROM inv.invernadero WHERE nombre = 'Invernadero Albahaca 01';
 
 INSERT INTO inv.tipo_sensor (modelo, clave_json, es_arreglo, protocolo, libreria, descripcion) VALUES
@@ -1188,6 +1200,12 @@ INSERT INTO inv.estado_sensor (codigo, categoria, descripcion, accion_sugerida) 
  ('NIVEL_MAXIMO',                    'NORMAL',      'Tanque al 85 % o más', NULL),
  ('ALERTA_BOMBA_EN_SECO',            'CRITICO',     'Tanque al 15 % o menos', 'Bloquear la bomba y rellenar el tanque'),
  ('ERROR_ULTRASONICO',               'ERROR_HW',    'Falla del HC-SR04', 'Revisar TRIG (GPIO 19) y ECHO (GPIO 18)'),
+ -- Climáticos y falla general (Automatización)
+ ('ALERTA_FRIO_CRITICO',             'CRITICO',     'Temperatura de aire < 10.0 °C o raíz < 15.0 °C (riesgo de necrosis por frío)', 'Bloquear riego automático y proteger cultivo contra frío'),
+ ('ALERTA_CALOR_EXTREMO',            'CRITICO',     'Temperatura del aire superior a 30.0 °C (estrés térmico)',                    'Ventilar manualmente (sin extractor físico conectado)'),
+ ('ALERTA_AMBIENTE_SECO',            'ALERTA',      'Humedad relativa del aire inferior a 50.0 % (ambiente seco)',                  'Monitorear estrés hídrico (sin humidificador conectado)'),
+ ('ALERTA_HUMEDAD_ALTA_HONGOS',      'CRITICO',     'Humedad relativa del aire superior a 85.0 % (riesgo alto de hongos)',          'Inhibir riego automático y ventilar manualmente'),
+ ('FALLA_SENSOR',                    'ERROR_HW',    'Falla o lectura inválida en sensores críticos (ultrasónico o suelo)',          'Bloquear riego automático y revisar conexiones de hardware'),
  -- Capacitivos de suelo
  ('RIEGO_NECESARIO',                 'ALERTA',      'Humedad del sustrato menor a 35 %', 'Activar riego'),
  ('PELIGRO_INUNDACION',              'CRITICO',     'Humedad del sustrato mayor a 75 %', 'Detener riego'),
@@ -1197,30 +1215,39 @@ INSERT INTO inv.estado_sensor (codigo, categoria, descripcion, accion_sugerida) 
 -- Aire (DHT22) no tiene cortes en el firmware: agregarlos cuando el equipo los defina, p. ej.
 --   INSERT INTO inv.umbral (cultivo_id, variable_id, min_optimo, max_optimo, fuente) VALUES (...);
 INSERT INTO inv.umbral (cultivo_id, variable_id, min_optimo, max_optimo, min_critico, max_critico, fuente)
-SELECT c.id, v.id, x.min_opt, x.max_opt, x.min_crit, x.max_crit, 'Firmware ESP32 v1.0'
+SELECT c.id, v.id, x.min_opt, x.max_opt, x.min_crit, x.max_crit, x.fuente
   FROM (VALUES
-        ('humedad_suelo',     35,    75,    NULL::numeric, NULL::numeric),
-        ('temperatura_suelo', 15,    28,    NULL, NULL),
-        ('iluminancia',       2000,  15000, NULL, NULL),
-        ('nivel_tanque',      NULL,  NULL,  15,   NULL)
-       ) AS x(variable, min_opt, max_opt, min_crit, max_crit)
+        ('temperatura_aire',  18.00, 25.00, 10.00::numeric, 30.00::numeric, 'Matriz agronómica albahaca (DHT22)'),
+        ('humedad_aire',      50.00, 70.00, NULL::numeric,  85.00::numeric, 'Matriz agronómica albahaca (DHT22)'),
+        ('humedad_suelo',     35.00, 75.00, NULL::numeric,  NULL::numeric,  'Firmware ESP32 v1.0'),
+        ('temperatura_suelo', 15.00, 28.00, NULL::numeric,  NULL::numeric,  'Firmware ESP32 v1.0'),
+        ('iluminancia',     2000.00, 15000.00, NULL::numeric, NULL::numeric, 'Firmware ESP32 v1.0'),
+        ('nivel_tanque',      NULL::numeric, NULL::numeric, 15.00::numeric, NULL::numeric, 'Firmware ESP32 v1.0')
+       ) AS x(variable, min_opt, max_opt, min_crit, max_crit, fuente)
   JOIN inv.variable v ON v.codigo = x.variable
   CROSS JOIN inv.cultivo c
  WHERE c.codigo = 'albahaca';
 
--- Actuador implícito en el documento (ALERTA_BOMBA_EN_SECO). El equipo de Automatización
--- agrega los suyos (ventilador, calefactor…) y pone el pin real.
+-- Actuadores del nodo (bomba en GPIO 27 según firmware actual; calefactor opcional)
+-- Dos INSERT para que la bomba tenga el id menor: las pruebas la toman con min(id).
 INSERT INTO inv.actuador (nodo_id, codigo, nombre, tipo, pin)
-SELECT id, 'bomba_riego', 'Bomba de riego', 'BOMBA', NULL
+SELECT id, 'bomba_riego', 'Bomba de riego', 'BOMBA', 'GPIO 27'
+  FROM inv.nodo WHERE codigo = 'invernadero_albahaca_01';
+INSERT INTO inv.actuador (nodo_id, codigo, nombre, tipo, pin)
+SELECT id, 'calefactor_01', 'Manta calefactora 14 W', 'CALEFACTOR', 'GPIO 26 (opcional)'
   FROM inv.nodo WHERE codigo = 'invernadero_albahaca_01';
 
--- Reglas de ejemplo (duraciones a ajustar con pruebas reales)
+-- Reglas priorizadas P1-P4 sobre bomba_riego
 INSERT INTO inv.regla_automatizacion (nombre, estado_disparador, actuador_id, accion, duracion_s, espera_s, prioridad)
 SELECT x.nombre, x.estado, a.id, x.accion, x.duracion, x.espera, x.prioridad
   FROM (VALUES
-        ('Bloquear bomba si el tanque está casi vacío', 'ALERTA_BOMBA_EN_SECO', 'APAGAR',   NULL::int, 0,   1),
-        ('Cortar riego si hay inundación',              'PELIGRO_INUNDACION',   'APAGAR',   NULL,      0,   2),
-        ('Regar cuando el sustrato esté seco',          'RIEGO_NECESARIO',      'ENCENDER', 10,        600, 10)
+        ('P1: Bloquear bomba si tanque <= 15 %',          'ALERTA_BOMBA_EN_SECO',       'APAGAR',   NULL::int, 0,   1),
+        ('P1: Bloquear bomba por falla de ultrasónico',   'ERROR_ULTRASONICO',          'APAGAR',   NULL::int, 0,   1),
+        ('P1: Bloquear bomba por falla crítica sensor',   'FALLA_SENSOR',               'APAGAR',   NULL::int, 0,   1),
+        ('P2: Cortar riego por inundación (> 75 %)',      'PELIGRO_INUNDACION',         'APAGAR',   NULL::int, 0,   2),
+        ('P3: Bloquear riego por frío extremo',           'ALERTA_FRIO_CRITICO',        'APAGAR',   NULL::int, 0,   3),
+        ('P3: Inhibir riego por riesgo de hongos (>85%)', 'ALERTA_HUMEDAD_ALTA_HONGOS', 'APAGAR',   NULL::int, 0,   3),
+        ('P4: Regar cuando el sustrato esté seco (<35%)', 'RIEGO_NECESARIO',            'ENCENDER', 10,        300, 4)
        ) AS x(nombre, estado, accion, duracion, espera, prioridad)
   JOIN inv.actuador a ON a.codigo = 'bomba_riego';
 

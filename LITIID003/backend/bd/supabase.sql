@@ -137,7 +137,7 @@ BEGIN
     FOR r IN SELECT * FROM (VALUES
         ('umbral',               '{OPERADOR,AUTOMATIZACION,ADMIN}',          '{OPERADOR,AUTOMATIZACION,ADMIN}'),
         ('actividad',            '{OPERADOR,ADMIN}',                         '{OPERADOR,ADMIN}'),
-        ('regla_automatizacion', '{AUTOMATIZACION,ADMIN}',                   '{AUTOMATIZACION,ADMIN}'),
+        ('regla_automatizacion', '{OPERADOR,AUTOMATIZACION,ADMIN}',        '{OPERADOR,AUTOMATIZACION,ADMIN}'),
         ('prediccion_ia',        '{AUTOMATIZACION,ADMIN}',                   '{AUTOMATIZACION,ADMIN}'),
         ('estado_sensor',        '{AUTOMATIZACION,ADMIN}',                   '{AUTOMATIZACION,ADMIN}'),
         ('nodo',                 '{HARDWARE,ADMIN}',                         '{HARDWARE,ADMIN}'),

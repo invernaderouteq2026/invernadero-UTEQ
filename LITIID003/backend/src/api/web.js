@@ -50,7 +50,9 @@ export function rutasWeb({ datos, ahora }) {
     if (typeof codigo !== 'string' || !codigo || codigo.length > 40) throw new ErrorApi(400, 'sensor_code inválido');
     if (!entero(seco, 0, 4095) || !entero(mojado, 0, 4095) || !num(offset)) throw new ErrorApi(400, 'raw_dry_point y raw_wet_point deben ser enteros 0–4095 (ADC de 12 bits) y offset_linear un número');
     if (seco <= mojado) throw new ErrorApi(400, 'raw_dry_point (aire) debe ser mayor que raw_wet_point (agua) en el sensor capacitivo');
-    const data = await datos.calibrar(req.ctx, codigo, { aire_crudo: seco, agua_crudo: mojado, offset });
+    // El firmware no lee la base (Hardware, 24 nov): se guarda como propuesta sin pisar las constantes reales.
+    const propuesta = { aire_crudo: seco, agua_crudo: mojado, offset, solicitada_en: ahora().toISOString() };
+    const data = await datos.calibrar(req.ctx, codigo, { propuesta_calibracion: propuesta });
     res.json(ok({ data }));
   });
 
@@ -78,6 +80,64 @@ export function rutasWeb({ datos, ahora }) {
       device, tipos: tipos.includes('all') ? undefined : tipos, desde, hasta, pagina, porPagina: lim,
     });
     res.json(ok({ page: pagina, per_page: lim, total, data: filas.map(filaBitacora) }));
+  });
+
+  r.get('/rules', async (req, res) => {
+    const reglas = await datos.reglas(req.ctx);
+    res.json(ok({ data: reglas }));
+  });
+
+  r.post('/rules', async (req, res) => {
+    const {
+      nombre,
+      estado_disparador: estado,
+      actuator_code: codigo,
+      accion,
+      duracion_s: duracion,
+      espera_s: espera = 300,
+      prioridad = 10,
+    } = obj(req.body);
+    if (typeof nombre !== 'string' || !nombre.trim() || nombre.trim().length > 100)
+      throw new ErrorApi(400, 'nombre es obligatorio (máx. 100 caracteres)');
+    if (typeof estado !== 'string' || !estado.trim())
+      throw new ErrorApi(400, 'estado_disparador es obligatorio');
+    if (typeof codigo !== 'string' || !codigo.trim())
+      throw new ErrorApi(400, 'actuator_code es obligatorio');
+    if (accion !== 'ENCENDER' && accion !== 'APAGAR')
+      throw new ErrorApi(400, 'accion debe ser ENCENDER o APAGAR');
+    if (duracion != null && !entero(duracion, 1, 86400))
+      throw new ErrorApi(400, 'duracion_s debe ser un entero entre 1 y 86400');
+    if (!entero(espera, 0, 86400))
+      throw new ErrorApi(400, 'espera_s debe ser un entero >= 0');
+    if (!entero(prioridad, 1, 100))
+      throw new ErrorApi(400, 'prioridad debe ser un entero entre 1 y 100');
+
+    const actuadores = await datos.actuadores(req.ctx);
+    const act = actuadores.find((a) => a.codigo === codigo);
+    if (!act) throw new ErrorApi(404, `Actuador desconocido. Códigos válidos: ${actuadores.map((a) => a.codigo).join(', ')}`);
+
+    const creada = await datos.crearRegla(req.ctx, {
+      nombre: nombre.trim(),
+      estado_disparador: estado.trim(),
+      actuador_id: act.id,
+      accion,
+      duracion_s: accion === 'ENCENDER' ? (duracion ?? 10) : null,
+      espera_s: espera,
+      prioridad,
+      activa: true,
+    });
+    res.status(201).json(ok({ data: { ...creada, actuador: act.nombre, actuador_codigo: act.codigo } }));
+  });
+
+  r.get('/ai/latest', async (req, res) => {
+    const limite = Math.min(Math.max(Number(req.query.limit) || 10, 1), 50);
+    const filas = await datos.predicciones(req.ctx, limite);
+    res.json(ok({ data: filas }));
+  });
+
+  r.get('/states', async (req, res) => {
+    const estados = await datos.estadosSensor(req.ctx);
+    res.json(ok({ data: estados }));
   });
 
   return r;

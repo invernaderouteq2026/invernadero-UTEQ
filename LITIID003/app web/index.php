@@ -2,19 +2,15 @@
 /**
  * ============================================================================
  * ARCHIVO: index.php / login.php
- * PROPÓSITO: Portal de Autenticación, Registro y Diagnóstico Perimetral.
- *            Permite el inicio de sesión y creación de cuentas para agrónomos
- *            y operadores de campo, visualizando el estado del broker MQTT y
- *            certificaciones criptográficas de hardware.
- * VISTA EN PDF: Página 1 (Control Agronómico de Precisión - AgroPulse IoT)
+ * PROPÓSITO: Portal de Autenticación y Diagnóstico Perimetral.
+ *            Permite el inicio de sesión contra el backend REST de AgroPulse
+ *            y visualiza el estado real del servicio y broker MQTT.
  * PROYECTO: AgroPulse - Telemetría Agronómica de Precisión IoT
  * ============================================================================
  */
 
-// Título de la página para la etiqueta HTML <title>
-$pageTitle = 'Acceso & Registro | AgroPulse Precision Agronomy';
+$pageTitle = 'Acceso | AgroPulse Precision Agronomy';
 
-// Incluir cabecera base con Tailwind CSS y dependencias visuales
 require_once __DIR__ . '/includes/header.php';
 ?>
 
@@ -23,7 +19,6 @@ require_once __DIR__ . '/includes/header.php';
 
     <!-- Barra Superior de Acceso Rápido -->
     <header class="w-full px-8 py-4 border-b border-emerald-900/40 flex items-center justify-between bg-[#0a120e]">
-        <!-- Marca y Logotipo AgroPulse -->
         <div class="flex items-center gap-3">
             <div class="w-9 h-9 rounded-lg bg-emerald-600 flex items-center justify-center text-white shadow-lg shadow-emerald-600/30">
                 <i data-lucide="sprout" class="w-5 h-5"></i>
@@ -34,16 +29,14 @@ require_once __DIR__ . '/includes/header.php';
             </div>
         </div>
 
-        <!-- Enlaces Secundarios y Beacon de Telemetría -->
         <nav class="flex items-center gap-6 text-xs font-medium text-slate-300">
-            <a href="#login" onclick="switchAuthTab('login')" class="hover:text-emerald-400 transition-colors">Login</a>
-            <a href="#register" onclick="switchAuthTab('register')" class="text-emerald-400 font-semibold hover:underline">Register</a>
-            <a href="conectividad.php" class="hover:text-emerald-400 transition-colors">Device Setup</a>
-            <div class="flex items-center gap-1.5 bg-emerald-950/80 px-2.5 py-1 rounded-full border border-emerald-500/30 text-emerald-300 text-[11px]">
-                <span class="w-2 h-2 rounded-full bg-emerald-400 beacon-active"></span>
-                <span>Telemetry Online</span>
+            <a href="#login" onclick="switchAuthTab('login')" class="text-emerald-400 font-semibold hover:underline">Iniciar Sesión</a>
+            <a href="#register" onclick="switchAuthTab('register')" class="hover:text-emerald-400 transition-colors">Registro</a>
+            <a href="conectividad.php" class="hover:text-emerald-400 transition-colors">Conectividad</a>
+            <div id="login-top-status" class="flex items-center gap-1.5 bg-slate-900 px-2.5 py-1 rounded-full border border-slate-700 text-slate-300 text-[11px]">
+                <span id="login-top-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+                <span id="login-top-text">Verificando API...</span>
             </div>
-            <!-- Botón de Avatar de Acceso -->
             <div class="w-7 h-7 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300">
                 <i data-lucide="user" class="w-4 h-4"></i>
             </div>
@@ -52,14 +45,14 @@ require_once __DIR__ . '/includes/header.php';
 
     <!-- Cuerpo Central: 2 Paneles (Información Agronómica + Formulario de Acceso) -->
     <div class="flex-1 flex flex-col lg:flex-row max-w-7xl w-full mx-auto p-6 md:p-12 items-center justify-center gap-12">
-        
-        <!-- Panel Izquierdo: Resumen Operativo y Métricas de Misión Crítica -->
+
+        <!-- Panel Izquierdo: Resumen Operativo -->
         <div class="w-full lg:w-1/2 space-y-8">
-            
-            <!-- Badge de Estado del Broker MQTT -->
-            <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-900/40 border border-emerald-500/30 text-emerald-300 text-xs font-mono">
-                <span class="w-2 h-2 rounded-full bg-emerald-400 beacon-active"></span>
-                <span>BROKER MQTT V3.1.1 ACTIVO • 24ms</span>
+
+            <!-- Badge de Estado del Broker MQTT / Backend -->
+            <div id="login-mqtt-badge" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-800/80 border border-slate-700 text-slate-300 text-xs font-mono">
+                <span id="login-mqtt-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+                <span id="login-mqtt-text">BROKER MQTT • VERIFICANDO ESTADO...</span>
             </div>
 
             <!-- Título y Subtítulo Agronómico -->
@@ -69,141 +62,77 @@ require_once __DIR__ . '/includes/header.php';
                     Control Agronómico de <span class="text-emerald-400">Precisión</span>
                 </h1>
                 <p class="text-sm md:text-base text-slate-300 font-normal leading-relaxed">
-                    Monitoreo continuo de déficit de presión de vapor (VPD), radiación PAR y dosificación fertirriego para módulos de invernadero automatizados.
+                    Monitoreo continuo de déficit de presión de vapor (VPD), radiación lumínica, humedad de sustrato y automatización de riego para módulos de invernadero.
                 </p>
             </div>
 
-            <!-- Métricas Clave de Eficiencia -->
+            <!-- Métricas Clave del Servicio -->
             <div class="grid grid-cols-2 gap-4">
                 <div class="p-4 rounded-xl bg-slate-800/60 border border-slate-700/60 backdrop-blur-sm">
-                    <p class="text-2xl md:text-3xl font-extrabold text-white">+42%</p>
-                    <p class="text-xs text-slate-400 mt-1">Eficiencia hídrica promedio</p>
+                    <p id="login-db-status" class="text-2xl md:text-3xl font-extrabold text-white">--</p>
+                    <p class="text-xs text-slate-400 mt-1">Estado Base de Datos</p>
                 </div>
                 <div class="p-4 rounded-xl bg-slate-800/60 border border-slate-700/60 backdrop-blur-sm">
-                    <p class="text-2xl md:text-3xl font-extrabold text-white">99.98%</p>
-                    <p class="text-xs text-slate-400 mt-1">Disponibilidad en campo</p>
+                    <p id="login-uptime" class="text-2xl md:text-3xl font-extrabold text-white">--</p>
+                    <p class="text-xs text-slate-400 mt-1">Uptime del Backend</p>
                 </div>
             </div>
 
-            <!-- Ficha del Nodo Gateway Activo -->
+            <!-- Ficha del Nodo Gateway -->
             <div class="p-4 rounded-xl bg-emerald-950/40 border border-emerald-500/30 flex items-center justify-between">
                 <div class="flex items-center gap-3">
                     <div class="p-2.5 rounded-lg bg-emerald-500/20 text-emerald-300">
                         <i data-lucide="radio" class="w-5 h-5"></i>
                     </div>
                     <div>
-                        <p class="text-xs font-mono font-bold text-white">ESP32 Gateway Node #08</p>
-                        <p class="text-[11px] font-mono text-emerald-400">VPD 1.18 kPa • PAR 840 µmol</p>
+                        <p class="text-xs font-mono font-bold text-white">Invernadero Albahaca 01 • ESP32</p>
+                        <p id="login-esp32-detail" class="text-[11px] font-mono text-emerald-400">Esperando verificación de enlace...</p>
                     </div>
                 </div>
-                <span class="px-2.5 py-1 text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 rounded border border-emerald-500/40">
-                    OPTIMAL
+                <span id="login-esp32-badge" class="px-2.5 py-1 text-[10px] font-mono font-bold bg-slate-800 text-slate-300 rounded border border-slate-600">
+                    --
                 </span>
             </div>
 
-            <!-- Ficha de Seguridad Criptográfica y Firmware -->
+            <!-- Pie Técnico -->
             <div class="flex items-center justify-between text-[11px] font-mono text-slate-400 pt-2 border-t border-slate-800">
                 <div class="flex items-center gap-1.5">
                     <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-400"></i>
-                    <span>Cifrado TLS 1.3 / mTLS en hardware</span>
+                    <span>Autenticación Bearer JWT • API REST</span>
                 </div>
-                <span>FW v2.4.8-LTS</span>
+                <span id="login-api-url-label" class="truncate max-w-[220px]">--</span>
             </div>
         </div>
 
-        <!-- Panel Derecho: Formulario Interactivo de Registro / Login -->
+        <!-- Panel Derecho: Formulario Interactivo de Login / Aviso de Registro -->
         <div class="w-full lg:w-1/2 max-w-md bg-white text-slate-800 p-8 rounded-2xl shadow-2xl border border-slate-200">
-            
-            <!-- Selector de Pestañas: Crear Cuenta vs Iniciar Sesión -->
+
+            <!-- Selector de Pestañas -->
             <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-6">
                 <div class="flex gap-4">
-                    <button id="tab-register-btn" type="button" onclick="switchAuthTab('register')" class="text-sm font-bold text-emerald-700 border-b-2 border-emerald-600 pb-2 transition-all">
-                        Crear Cuenta
-                    </button>
-                    <button id="tab-login-btn" type="button" onclick="switchAuthTab('login')" class="text-sm font-semibold text-slate-400 hover:text-slate-600 pb-2 transition-all">
+                    <button id="tab-login-btn" type="button" onclick="switchAuthTab('login')" class="text-sm font-bold text-emerald-700 border-b-2 border-emerald-600 pb-2 transition-all">
                         Iniciar Sesión
+                    </button>
+                    <button id="tab-register-btn" type="button" onclick="switchAuthTab('register')" class="text-sm font-semibold text-slate-400 hover:text-slate-600 pb-2 transition-all">
+                        Crear Cuenta
                     </button>
                 </div>
                 <div class="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 bg-slate-100 px-2 py-1 rounded">
                     <i data-lucide="building" class="w-3 h-3 text-emerald-600"></i>
-                    <span>Portal Clúster Agrícola</span>
+                    <span>Portal LITIID003</span>
                 </div>
             </div>
 
-            <!-- FORMULARIO: REGISTRO (Por defecto) -->
-            <form id="auth-register-form" action="dashboard.php" method="GET" class="space-y-4">
-                <!-- Campo: Nombre Completo -->
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1" for="reg-name">Nombre Completo *</label>
-                    <div class="relative">
-                        <i data-lucide="user" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
-                        <input type="text" id="reg-name" name="name" required placeholder="Elena Valenzuela" value="Elena Valenzuela" class="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                    </div>
-                </div>
+            <!-- FORMULARIO: INICIAR SESIÓN (Por defecto) -->
+            <form id="auth-login-form" class="space-y-4">
+                <div id="login-error-box" class="hidden p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium"></div>
 
-                <!-- Campo: Correo Electrónico -->
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1" for="reg-email">Correo Electrónico *</label>
-                    <div class="relative">
-                        <i data-lucide="mail" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
-                        <input type="email" id="reg-email" name="email" required placeholder="elena@ejemplo.com" value="elena@ejemplo.com" class="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                    </div>
-                </div>
-
-                <!-- Campos de Contraseña (Doble Verificación) -->
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1" for="reg-pass">Contraseña *</label>
-                        <div class="relative">
-                            <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-2.5 top-3"></i>
-                            <input type="password" id="reg-pass" required value="Agronomy2026!" class="w-full pl-8 pr-2 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                        </div>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1" for="reg-pass-conf">Confirmar *</label>
-                        <div class="relative">
-                            <i data-lucide="check-circle" class="w-4 h-4 text-slate-400 absolute left-2.5 top-3"></i>
-                            <input type="password" id="reg-pass-conf" required value="Agronomy2026!" class="w-full pl-8 pr-2 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Indicador de Robustez de Contraseña -->
-                <div class="space-y-1">
-                    <div class="flex items-center justify-between text-[10px] text-slate-500 font-medium">
-                        <span>Seguridad: Mínimo 8 caracteres</span>
-                        <span class="text-emerald-600 font-semibold">Excelente</span>
-                    </div>
-                    <div class="w-full h-1 bg-slate-200 rounded-full flex gap-1">
-                        <span class="w-1/3 bg-emerald-500 rounded-full"></span>
-                        <span class="w-1/3 bg-emerald-500 rounded-full"></span>
-                        <span class="w-1/3 bg-emerald-500 rounded-full"></span>
-                    </div>
-                </div>
-
-                <!-- Aceptación de Términos -->
-                <div class="flex items-start gap-2 pt-1">
-                    <input type="checkbox" id="terms" required checked class="mt-0.5 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300">
-                    <label for="terms" class="text-[11px] text-slate-600 leading-tight">
-                        Acepto los <a href="javascript:void(0)" onclick="alert('Términos del Servicio AgroPulse:\n- Acceso restringido a personal agronómico autorizado.\n- Telemetría encriptada bajo TLS 1.3 / mTLS.\n- Auditoría continua de conformidad ISO-22000.');" class="text-emerald-700 font-semibold underline">Términos del Servicio</a> y la política de privacidad.
-                    </label>
-                </div>
-
-                <!-- Botón de Envío y Redirección -->
-                <button type="submit" class="w-full py-2.5 px-4 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-lg shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2">
-                    <i data-lucide="user-plus" class="w-4 h-4"></i>
-                    <span>Crear Cuenta</span>
-                </button>
-            </form>
-
-            <!-- FORMULARIO: INICIAR SESIÓN (Alternativo) -->
-            <form id="auth-login-form" action="dashboard.php" method="GET" class="space-y-4 hidden">
                 <!-- Campo: Correo Electrónico -->
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1" for="login-email">Correo Electrónico *</label>
                     <div class="relative">
                         <i data-lucide="mail" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
-                        <input type="email" id="login-email" name="login_email" placeholder="elena@ejemplo.com" value="elena@ejemplo.com" class="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                        <input type="email" id="login-email" name="email" required autocomplete="email" placeholder="operador@uteq.edu.mx" class="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none">
                     </div>
                 </div>
 
@@ -212,37 +141,50 @@ require_once __DIR__ . '/includes/header.php';
                     <label class="block text-xs font-bold text-slate-700 mb-1" for="login-pass">Contraseña *</label>
                     <div class="relative">
                         <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
-                        <input type="password" id="login-pass" value="Agronomy2026!" class="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                        <input type="password" id="login-pass" name="password" required autocomplete="current-password" placeholder="••••••••" class="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none">
                     </div>
                 </div>
 
-                <div class="flex items-center justify-between text-[11px]">
-                    <label class="flex items-center gap-1.5 text-slate-600">
-                        <input type="checkbox" checked class="rounded text-emerald-600 focus:ring-emerald-500 border-slate-300">
-                        <span>Recordar sesión</span>
-                    </label>
-                    <a href="#" class="text-emerald-700 hover:underline font-semibold">¿Olvidaste tu contraseña?</a>
-                </div>
-
-                <!-- Botón de Inicio de Sesión Directo hacia Dashboard -->
-                <button type="submit" class="w-full py-2.5 px-4 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-lg shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2">
+                <button id="login-submit-btn" type="submit" class="w-full py-2.5 px-4 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white font-bold text-xs rounded-lg shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2">
                     <i data-lucide="log-in" class="w-4 h-4"></i>
                     <span>Iniciar Sesión en AgroPulse</span>
                 </button>
             </form>
 
-            <!-- Pie de Formulario con Enlace Rápido -->
-            <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-                <span id="auth-switch-text">¿Ya tienes una cuenta activa?</span>
-                <button type="button" id="auth-switch-btn" onclick="toggleAuthMode()" class="text-emerald-700 font-bold hover:underline">
-                    Inicia sesión aquí
+            <!-- PANEL: REGISTRO CERRADO -->
+            <div id="auth-register-panel" class="space-y-4 hidden">
+                <div class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 space-y-2">
+                    <div class="flex items-center gap-2 font-bold text-xs">
+                        <i data-lucide="shield-alert" class="w-4 h-4 text-amber-600 shrink-0"></i>
+                        <span>Registro público cerrado</span>
+                    </div>
+                    <p class="text-xs leading-relaxed text-amber-800">
+                        El registro público está cerrado por políticas de seguridad del invernadero. Las cuentas de operadores y agrónomos las asigna directamente el administrador del sistema.
+                    </p>
+                </div>
+
+                <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-600 space-y-1">
+                    <p class="font-semibold text-slate-700">¿Necesitas acceso al sistema?</p>
+                    <p>Solicita tus credenciales institucionales al administrador del proyecto LITIID003 para ingresar mediante el formulario de inicio de sesión.</p>
+                </div>
+
+                <button type="button" onclick="switchAuthTab('login')" class="w-full py-2.5 px-4 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-lg shadow-md transition-all flex items-center justify-center gap-2">
+                    <i data-lucide="log-in" class="w-4 h-4"></i>
+                    <span>Ir a Iniciar Sesión</span>
                 </button>
             </div>
 
-            <!-- Protocolo LoRaWAN Ready -->
+            <!-- Pie de Formulario con Enlace Rápido -->
+            <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+                <span id="auth-switch-text">¿Necesitas credenciales de acceso?</span>
+                <button type="button" id="auth-switch-btn" onclick="toggleAuthMode()" class="text-emerald-700 font-bold hover:underline">
+                    Ver política de registro
+                </button>
+            </div>
+
             <div class="mt-3 flex items-center justify-center gap-1.5 text-[10px] font-mono text-slate-400">
-                <i data-lucide="radio" class="w-3 h-3 text-emerald-600"></i>
-                <span>Gateway LoRaWAN 1.0.4 Ready</span>
+                <i data-lucide="server" class="w-3 h-3 text-emerald-600"></i>
+                <span id="login-footer-endpoint">API REST Desacoplada</span>
             </div>
         </div>
     </div>
@@ -250,64 +192,184 @@ require_once __DIR__ . '/includes/header.php';
     <!-- Pie de Página Institucional -->
     <footer class="w-full px-8 py-4 border-t border-slate-800 text-slate-400 text-xs flex flex-col md:flex-row items-center justify-between gap-2 bg-[#0a120e]">
         <div>
-            <span>AgroPulse IoT Engine v2.4.8-LTS</span>
+            <span>AgroPulse IoT • UTEQ LITIID003</span>
             <span class="mx-2">•</span>
-            <span>Field Gateway LoRaWAN 1.0.4</span>
+            <span>Telemetría &amp; Control de Invernadero</span>
         </div>
         <div class="flex items-center gap-6">
-            <a href="conectividad.php" class="hover:text-emerald-400 transition-colors">System Status</a>
-            <a href="#" class="hover:text-emerald-400 transition-colors">Privacy & Security</a>
-            <a href="mailto:soporte@agropulse.io" class="hover:text-emerald-400 transition-colors">Agronomy Helpdesk</a>
+            <a href="conectividad.php" class="hover:text-emerald-400 transition-colors">Estado del Sistema</a>
+            <a href="dashboard.php" class="hover:text-emerald-400 transition-colors">Panel de Monitoreo</a>
         </div>
     </footer>
 </main>
 
-<!-- Lógica de Alternancia entre Registro y Login -->
+<!-- Lógica de Autenticación y Estado Real -->
 <script>
-    /**
-     * Alterna la visualización entre la pestaña de registro y la de login.
-     *
-     * @param {'register'|'login'} mode Modo de autenticación seleccionado.
-     */
     function switchAuthTab(mode) {
-        const regForm = document.getElementById('auth-register-form');
+        const regPanel = document.getElementById('auth-register-panel');
         const loginForm = document.getElementById('auth-login-form');
         const regBtn = document.getElementById('tab-register-btn');
         const loginBtn = document.getElementById('tab-login-btn');
         const switchText = document.getElementById('auth-switch-text');
         const switchBtn = document.getElementById('auth-switch-btn');
 
-        if (mode === 'login') {
-            regForm.classList.add('hidden');
+        if (mode === 'register') {
+            loginForm.classList.add('hidden');
+            regPanel.classList.remove('hidden');
+
+            regBtn.className = 'text-sm font-bold text-emerald-700 border-b-2 border-emerald-600 pb-2 transition-all';
+            loginBtn.className = 'text-sm font-semibold text-slate-400 hover:text-slate-600 pb-2 transition-all';
+
+            switchText.textContent = '¿Ya tienes una cuenta asignada?';
+            switchBtn.textContent = 'Inicia sesión aquí';
+        } else {
+            regPanel.classList.add('hidden');
             loginForm.classList.remove('hidden');
 
             loginBtn.className = 'text-sm font-bold text-emerald-700 border-b-2 border-emerald-600 pb-2 transition-all';
             regBtn.className = 'text-sm font-semibold text-slate-400 hover:text-slate-600 pb-2 transition-all';
 
-            switchText.innerText = '¿No tienes cuenta aún?';
-            switchBtn.innerText = 'Regístrate aquí';
-        } else {
-            loginForm.classList.add('hidden');
-            regForm.classList.remove('hidden');
-
-            regBtn.className = 'text-sm font-bold text-emerald-700 border-b-2 border-emerald-600 pb-2 transition-all';
-            loginBtn.className = 'text-sm font-semibold text-slate-400 hover:text-slate-600 pb-2 transition-all';
-
-            switchText.innerText = '¿Ya tienes una cuenta activa?';
-            switchBtn.innerText = 'Inicia sesión aquí';
+            switchText.textContent = '¿Necesitas credenciales de acceso?';
+            switchBtn.textContent = 'Ver política de registro';
         }
     }
 
-    /**
-     * Alterna cíclicamente el modo de autenticación al presionar el texto inferior.
-     */
     function toggleAuthMode() {
-        const isRegisterVisible = !document.getElementById('auth-register-form').classList.contains('hidden');
-        switchAuthTab(isRegisterVisible ? 'login' : 'register');
+        const isLoginVisible = !document.getElementById('auth-login-form').classList.contains('hidden');
+        switchAuthTab(isLoginVisible ? 'register' : 'login');
     }
+
+    async function loadLoginHealthStatus() {
+        const api = window.AgroPulseAPI;
+        if (!api) return;
+
+        const apiLabel = document.getElementById('login-api-url-label');
+        const footerEndpoint = document.getElementById('login-footer-endpoint');
+        if (apiLabel) apiLabel.textContent = api.getBaseUrl();
+        if (footerEndpoint) footerEndpoint.textContent = 'Backend: ' + api.getBaseUrl();
+
+        try {
+            const health = await api.request('/health');
+            const topDot = document.getElementById('login-top-dot');
+            const topText = document.getElementById('login-top-text');
+            const mqttDot = document.getElementById('login-mqtt-dot');
+            const mqttText = document.getElementById('login-mqtt-text');
+            const dbStatus = document.getElementById('login-db-status');
+            const uptimeEl = document.getElementById('login-uptime');
+            const espDetail = document.getElementById('login-esp32-detail');
+            const espBadge = document.getElementById('login-esp32-badge');
+
+            if (topDot) topDot.className = 'w-2 h-2 rounded-full bg-emerald-400 beacon-active';
+            if (topText) topText.textContent = 'API En Línea';
+
+            const mqtt = health && health.mqtt ? health.mqtt : {};
+            const db = health && health.db ? health.db : {};
+
+            if (mqttDot) {
+                mqttDot.className = mqtt.conectado
+                    ? 'w-2 h-2 rounded-full bg-emerald-400 beacon-active'
+                    : 'w-2 h-2 rounded-full bg-amber-400';
+            }
+            if (mqttText) {
+                mqttText.textContent = mqtt.conectado
+                    ? 'BROKER MQTT CONECTADO'
+                    : (mqtt.habilitado ? 'BROKER MQTT DESCONECTADO' : 'MQTT DESHABILITADO');
+            }
+
+            if (dbStatus) {
+                dbStatus.textContent = db.ok ? (db.latencyMs != null ? db.latencyMs + 'ms' : 'OK') : 'Error';
+            }
+            if (uptimeEl) {
+                const secs = Number(health && health.uptime_s);
+                if (!Number.isNaN(secs)) {
+                    const mins = Math.floor(secs / 60);
+                    uptimeEl.textContent = mins >= 60 ? Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm' : mins + 'm ' + Math.floor(secs % 60) + 's';
+                }
+            }
+            if (espDetail) {
+                espDetail.textContent = 'ESP32: ' + (mqtt.esp32Estado || 'sin estado') + (mqtt.topicTelemetria ? ' • ' + mqtt.topicTelemetria : '');
+            }
+            if (espBadge) {
+                const online = String(mqtt.esp32Estado || '').toLowerCase() === 'online';
+                espBadge.textContent = (mqtt.esp32Estado || 'N/A').toUpperCase();
+                espBadge.className = online
+                    ? 'px-2.5 py-1 text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 rounded border border-emerald-500/40'
+                    : 'px-2.5 py-1 text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 rounded border border-amber-500/40';
+            }
+        } catch (_err) {
+            const topDot = document.getElementById('login-top-dot');
+            const topText = document.getElementById('login-top-text');
+            const mqttText = document.getElementById('login-mqtt-text');
+            if (topDot) topDot.className = 'w-2 h-2 rounded-full bg-rose-500';
+            if (topText) topText.textContent = 'API Sin Conexión';
+            if (mqttText) mqttText.textContent = 'BACKEND NO DISPONIBLE';
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        if (window.location.hash === '#register') {
+            switchAuthTab('register');
+        }
+
+        loadLoginHealthStatus();
+
+        const loginForm = document.getElementById('auth-login-form');
+        const errorBox = document.getElementById('login-error-box');
+        const submitBtn = document.getElementById('login-submit-btn');
+
+        if (loginForm) {
+            loginForm.addEventListener('submit', async (event) => {
+                event.preventDefault();
+                if (errorBox) {
+                    errorBox.classList.add('hidden');
+                    errorBox.textContent = '';
+                }
+
+                const email = (document.getElementById('login-email').value || '').trim();
+                const password = document.getElementById('login-pass').value || '';
+
+                if (!email || !password) {
+                    if (errorBox) {
+                        errorBox.textContent = 'Ingresa correo electrónico y contraseña.';
+                        errorBox.classList.remove('hidden');
+                    }
+                    return;
+                }
+
+                submitBtn.disabled = true;
+                try {
+                    const data = await window.AgroPulseAPI.request('/auth/login', {
+                        method: 'POST',
+                        body: { email: email, password: password }
+                    });
+
+                    window.AgroPulseAPI.setSession({
+                        id: data.id || null,
+                        token: data.token,
+                        name: data.name || email,
+                        role: data.role || 'Operador',
+                        email: email,
+                        faculty: data.faculty || null
+                    });
+
+                    window.location.href = 'dashboard.php';
+                } catch (err) {
+                    const msg = (err && err.message) ? err.message : 'No se pudo iniciar sesión. Verifica tus credenciales.';
+                    if (errorBox) {
+                        errorBox.textContent = msg;
+                        errorBox.classList.remove('hidden');
+                    }
+                    if (typeof showNotification === 'function') {
+                        showNotification(msg, 'error');
+                    }
+                } finally {
+                    submitBtn.disabled = false;
+                }
+            });
+        }
+    });
 </script>
 
-<?php 
-// Inclusión del cierre de documento y utilidades globales
-require_once __DIR__ . '/includes/footer.php'; 
+<?php
+require_once __DIR__ . '/includes/footer.php';
 ?>

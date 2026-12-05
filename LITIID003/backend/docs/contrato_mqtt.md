@@ -8,8 +8,8 @@ Acuerdo entre Hardware e IoT (firmware del ESP32), Conectividad (broker) y BD y 
 
 | Dirección | Topic | Cómo se define |
 |---|---|---|
-| Telemetría (ESP32 → suscriptor) | `invernadero/albahaca_01/telemetria` | Variable de entorno `MQTT_TOPIC_TELEMETRIA`; ese es el valor por omisión del suscriptor y de `simular.js`. Coincide con `nodo.topic_telemetria` del seed, pero el suscriptor usa la variable, no la columna: deben mantenerse iguales. |
-| Comandos (despachador → ESP32) | `invernadero/albahaca_01/comandos` | Solo existe como dato: `nodo.topic_comandos` del seed. **Pendiente de confirmar con Conectividad.** Ningún código de este repo publica en él. |
+| Telemetría (ESP32 → suscriptor) | `invernadero/albahaca/invernadero_albahaca_01/telemetria` | **Confirmado por Conectividad el 23 nov.** Variable de entorno `MQTT_TOPIC_TELEMETRIA`; ese es el valor por omisión del suscriptor y de `simular.js`. Coincide con `nodo.topic_telemetria` del seed, pero el suscriptor usa la variable, no la columna: deben mantenerse iguales. |
+| Comandos (despachador → ESP32) | `invernadero/albahaca_01/comandos` | Solo existe como dato: `nodo.topic_comandos` del seed. **Pendiente de confirmar con Conectividad**; por su patrón probablemente sea `invernadero/albahaca/invernadero_albahaca_01/...`. Ningún código de este repo publica en él. |
 
 - **QoS 1** (al menos una vez): el suscriptor se suscribe con QoS 1 y el simulador publica con QoS 1. Por eso puede haber duplicados, y por eso la ingesta es idempotente (sección 7).
 - El suscriptor usa `clean: true`, reconexión cada 2 s y un `clientId` único por proceso (`suscriptor_bd_<pid>_<aleatorio>`).
@@ -22,7 +22,7 @@ Acuerdo entre Hardware e IoT (firmware del ESP32), Conectividad (broker) y BD y 
 | `MQTT_URL` | `mqtt://localhost:1883` | Conectividad entregó un broker **EMQX Cloud** con TLS: `mqtts://<host>:8883` (el host va solo en `.env`). Conexión probada el 23 nov |
 | `MQTT_USERNAME` | (vacío = sin autenticación) | Entregado por Conectividad (usuario del suscriptor); va solo en `.env` |
 | `MQTT_PASSWORD` | (vacío) | Entregado por Conectividad; va solo en `.env` |
-| `MQTT_TOPIC_TELEMETRIA` | `invernadero/albahaca_01/telemetria` | **Pendiente de Conectividad.** En su broker se vio `invernadero/albahaca/invernadero_albahaca_01/estado` (mensaje retenido `OFFLINE`), así que su telemetría probablemente sigue ese patrón y no el nuestro. No se adivina: hay que confirmarlo |
+| `MQTT_TOPIC_TELEMETRIA` | `invernadero/albahaca/invernadero_albahaca_01/telemetria` | Confirmado por Conectividad el 23 nov. El suscriptor real se conectó y se suscribió sin error. En el mismo broker está `invernadero/albahaca/invernadero_albahaca_01/estado` (mensaje retenido `OFFLINE` cuando el ESP32 está desconectado) |
 
 El broker no permite suscribirse a `#`. El suscriptor se suscribe a un solo topic exacto, así que basta con que la ACL le permita ese topic.
 | `BUFFER_PATH` | `./buffer/pendientes.jsonl` (relativo a `backend/`) | Propio del suscriptor |
@@ -195,7 +195,11 @@ PENDIENTE ──► ENVIADO ──► CONFIRMADO
 **Lo que Hardware y Conectividad deben definir y entregar (pendiente):**
 - El formato del mensaje en el topic de comandos (este repo no lo fija; un mínimo razonable es `id` del comando, `actuador` (código), `accion`, `duracion_s`, `valor`).
 - Cómo confirma el ESP32 la ejecución (topic y formato) para que Conectividad marque `CONFIRMADO`.
-- El pin de la bomba (`actuador.pin` es NULL) y si el firmware lee la calibración guardada en `sensor.calibracion`.
 - Publicar por MQTT el JSON de la sección 3 (el firmware del documento solo escribe por el puerto serie).
-- Broker, puerto, credenciales y confirmación de los topics (sección 2).
-- Recomendación (no es un requisito acordado): la regla de ejemplo `ALERTA_BOMBA_EN_SECO` apaga la bomba con el tanque al 15 % o menos y depende del flujo MQTT → BD → despachador; conviene que el firmware tenga además su propio corte local.
+- El topic de comandos. El broker, las credenciales del suscriptor y el topic de telemetría ya están confirmados (sección 2).
+
+**Acordado con Hardware (documento del 24 nov):**
+- Los actuadores van en un relevador de 2 canales y solo encienden o apagan: `bomba_riego` en GPIO 26 (IN1) y `calefactor_01`, una manta de 14 W a 127 V CA, en GPIO 27 (IN2).
+- El firmware **no lee** `sensor.calibracion`. Las constantes seco/mojado de los capacitivos van fijas en el ESP32, y lo que la app manda a calibrar queda solo como solicitud o propuesta.
+- Corte local de la bomba: con el tanque al 15 % o menos el ESP32 apaga y bloquea la bomba por su cuenta y reporta `ALERTA_BOMBA_EN_SECO` en el JSON. La regla de la base (`ALERTA_BOMBA_EN_SECO` → APAGAR) queda como respaldo.
+- Recomendación (no acordada): un corte local parecido para la manta, por ejemplo apagarla con `PELIGRO_SOBRECALENTADO` o si falla el DS18B20, porque es de 127 V CA y un APAGAR puede no llegar si se cae la red.

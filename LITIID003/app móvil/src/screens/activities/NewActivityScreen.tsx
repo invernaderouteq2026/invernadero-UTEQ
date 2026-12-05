@@ -31,8 +31,11 @@ function buildDays() {
   return Array.from({ length: 7 }, (_, i) => {
     const d = new Date();
     d.setDate(d.getDate() + i);
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
     const prefix = i === 0 ? 'Hoy, ' : i === 1 ? 'Mañana, ' : '';
-    return { id: d.toISOString().slice(0, 10), label: prefix + fmt.format(d) };
+    return { id: `${yyyy}-${mm}-${dd}`, label: prefix + fmt.format(d) };
   });
 }
 const HOURS = Array.from({ length: 29 }, (_, i) => {

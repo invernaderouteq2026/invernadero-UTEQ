@@ -13,7 +13,7 @@ export const mockActuators: ActuatorsOverview = {
     {
       kind: 'pump',
       id: 'pump-a',
-      name: 'Bomba de Riego Principal (Zona A)',
+      name: 'Bomba de Riego Principal (Zona 1)',
       icon: 'water-outline',
       iconBg: 'primary',
       on: true,
@@ -74,7 +74,7 @@ export const mockActivities: Activity[] = [
     id: 'a1',
     type: 'riego',
     icon: 'water-outline',
-    location: 'CANTERO 2 • ROMERO Y TOMILLO',
+    location: 'ZONA 2 • ALBAHACA',
     when: 'Hoy, 16:00 hrs',
     status: 'pendiente',
     title: 'Riego manual y fertilización líquida orgánica',
@@ -96,7 +96,7 @@ export const mockActivities: Activity[] = [
     id: 'a3',
     type: 'inspeccion',
     icon: 'bug-outline',
-    location: 'CANTERO 1 • ALBAHACA',
+    location: 'ZONA 1 • ALBAHACA',
     when: 'Ayer, 09:15 hrs',
     status: 'completada',
     title: 'Inspección de hojas y detección de plagas',
@@ -109,7 +109,7 @@ export const mockActivities: Activity[] = [
     id: 'a4',
     type: 'medicion',
     icon: 'ruler',
-    location: 'CANTERO 3 • MENTA PIPERITA',
+    location: 'ZONA 3 • ALBAHACA',
     when: 'Hace 2 días',
     status: 'completada',
     title: 'Medición semanal de altura y biomasa',
@@ -121,9 +121,9 @@ export const mockActivities: Activity[] = [
 ];
 
 export const beds = [
-  { id: 'c1', label: 'Cantero 1 - Albahaca (Zona A)' },
-  { id: 'c2', label: 'Cantero 2 - Romero y Tomillo (Zona B)' },
-  { id: 'c3', label: 'Cantero 3 - Menta Piperita (Zona C)' },
+  { id: 'c1', label: 'Zona 1 - Albahaca' },
+  { id: 'c2', label: 'Zona 2 - Albahaca' },
+  { id: 'c3', label: 'Zona 3 - Albahaca' },
 ];
 
 /* ───────────────────────── Notificaciones ───────────────────────── */
@@ -135,7 +135,7 @@ export const mockNotifications: AppNotification[] = [
     tag: 'ADVERTENCIA',
     icon: 'water-alert-outline',
     title: 'Humedad del suelo requiere revisión',
-    body: 'El sensor `SENS-SOIL-02` en Cantero 2 (Romero) reporta **68% HR**, acercándose al umbral mínimo configurado (65%).',
+    body: 'El sensor `SENS-SOIL-02` en Zona 2 (Albahaca) reporta **68% HR**, acercándose al umbral mínimo configurado (65%).',
     time: 'Hace 12 min',
     read: false,
     detail: [{ icon: 'trending-down', text: 'Tendencia: -3% en última hora', value: '68% / 65% min' }],
@@ -143,7 +143,7 @@ export const mockNotifications: AppNotification[] = [
       { label: 'Programar riego', icon: 'water-outline', primary: true, action: 'programarRiego' },
       { label: 'Ver sensor', action: 'verSensor' },
     ],
-    footer: 'Hoy a las 10:35 AM • Módulo Romero B',
+    footer: 'Hoy a las 10:35 AM • Zona 2 (Albahaca)',
     sensorId: 'SENS-SOIL-02',
   },
   {
@@ -180,7 +180,7 @@ export const mockNotifications: AppNotification[] = [
     tag: 'ACTIVIDAD',
     icon: 'clipboard-text-outline',
     title: 'Actividad de cultivo pendiente: Riego manual',
-    body: 'Tienes una tarea asignada en **Cantero 2** para las 16:00 hrs: Aplicar solución bioestimulante orgánica y verificar drenaje.',
+    body: 'Tienes una tarea asignada en **Zona 2** para las 16:00 hrs: Aplicar solución bioestimulante orgánica y verificar drenaje.',
     time: 'Para hoy 16:00 hrs',
     read: false,
     actions: [
@@ -208,11 +208,11 @@ export const mockUser: UserProfile = {
 
 export const greenhouseInfo: GreenhouseInfo = {
   project: 'Invernadero Inteligente IoT - Lote Experimental A-1',
-  surface: '120 m² • 4 Canteros Automatizados',
+  surface: '120 m² • Zonas 1–3 Automatizadas',
   species: [
-    { common: 'Romero', scientific: 'Rosmarinus officinalis' },
-    { common: 'Albahaca', scientific: 'Ocimum basilicum' },
-    { common: 'Menta', scientific: 'Mentha piperita' },
+    { common: 'Albahaca (Zona 1)', scientific: 'Ocimum basilicum' },
+    { common: 'Albahaca (Zona 2)', scientific: 'Ocimum basilicum' },
+    { common: 'Albahaca (Zona 3)', scientific: 'Ocimum basilicum' },
   ],
   network: '5 Nodos activos • Gateway ESP32 MQTT',
 };
@@ -251,7 +251,7 @@ export const mockNetwork: NetworkStatus = {
       id: 'relay',
       name: 'Módulo Relés Riego',
       icon: 'electric-switch',
-      detail: 'Zona A (4 Canales) • Bus I2C #2',
+      detail: 'Zonas 1–3 • Bus I2C #2',
       badge: 'Relé OK',
       badgeTone: 'lime',
       healthy: true,

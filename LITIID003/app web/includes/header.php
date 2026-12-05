@@ -33,6 +33,8 @@ function getNavActiveClass(string $pageName): string {
     // Retornar estilos neutros para enlaces inactivos con efecto hover interactivo
     return 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors';
 }
+
+$apiBaseUrl = rtrim(getenv('API_BASE_URL') ?: 'http://localhost:3000', '/');
 ?>
 <!DOCTYPE html>
 <html lang="es" class="h-full bg-slate-50 antialiased">
@@ -108,5 +110,9 @@ function getNavActiveClass(string $pageName): string {
             animation: radar-pulse 2s infinite ease-in-out;
         }
     </style>
+
+    <!-- Configuración del Backend REST y Cliente API Centralizado -->
+    <script>window.AGROPULSE_CONFIG = { apiUrl: <?php echo json_encode($apiBaseUrl, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?> };</script>
+    <script src="assets/js/api-client.js"></script>
 </head>
 <body class="h-full text-slate-800 bg-[#f8faf9] flex flex-col font-sans">

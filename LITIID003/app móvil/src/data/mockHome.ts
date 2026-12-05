@@ -2,7 +2,7 @@ import type { ChartRange, ChartSeries, ChartVariable, HomeData } from '../types/
 
 export const mockHome: HomeData = {
   greenhouseName: 'Invernadero Inteligente',
-  subtitle: 'Univ. • Hierbas Aromáticas',
+  subtitle: 'UTEQ • Albahaca (Zonas 1–3)',
   connected: true,
   unreadNotifications: 2,
   avatarUrl: undefined, // URL de la foto del usuario
@@ -10,7 +10,7 @@ export const mockHome: HomeData = {
     lot: 'Lote Experimental A-1',
     updatedAt: 'Hoy 10:42 AM',
     title: '¡Hola! Bienvenido al invernadero',
-    description: 'Monitoreo de hierbas aromáticas • Albahaca, Romero y Menta',
+    description: 'Monitoreo de cultivo de Albahaca • Zonas 1, 2 y 3',
     device: 'Prototipo activo • ESP32 Gateway (Telemetría en vivo)',
   },
   status: {
@@ -23,10 +23,10 @@ export const mockHome: HomeData = {
     message: {
       text: 'Microclima estable para desarrollo foliar. Próximo ciclo de nebulización programado para las ',
       highlight: '16:00 hrs',
-      suffix: ' en Cantero Romero.',
+      suffix: ' en Zona 2 (Albahaca).',
     },
   },
-  zoneLabel: 'Cantero 01 - 03',
+  zoneLabel: 'Zonas 1 - 3',
   metrics: [
     {
       id: 'temp',
@@ -53,7 +53,7 @@ export const mockHome: HomeData = {
       unit: '%',
       icon: 'cup-outline',
       status: 'warning',
-      footnote: { icon: 'alert-outline', text: 'Min: 65% Romero', tone: 'danger' },
+      footnote: { icon: 'alert-outline', text: 'Min: 65% Albahaca', tone: 'danger' },
     },
     {
       id: 'luz',
@@ -67,14 +67,14 @@ export const mockHome: HomeData = {
   ],
   substrate: {
     label: 'Temperatura Sustrato',
-    sensor: 'Sonda DS18B20 • Menta Piperita',
+    sensor: 'Sonda DS18B20 • Zona 3 (Albahaca)',
     value: '22.1',
     unit: '°C',
     status: 'normal',
   },
   manualIrrigation: {
     title: 'Riego Manual Auxiliar',
-    valve: 'Válvula solenoide 2 • Cantero Romero',
+    valve: 'Válvula solenoide 2 • Zona 2 (Albahaca)',
     active: false,
   },
 };
@@ -103,7 +103,7 @@ export function mockSeries(variable: ChartVariable, range: ChartRange): ChartSer
     comfortMin: m.min,
     comfortMax: m.max,
     xLabels: LABELS[range],
-    sensorName: 'Sensor Cantero A',
+    sensorName: 'Sensor Zona 1',
     points: m.base.map((v, i) => ({
       label: `${String(6 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`,
       value: Number(v.toFixed(1)),

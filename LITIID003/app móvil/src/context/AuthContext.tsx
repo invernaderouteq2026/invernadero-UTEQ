@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
-import { login as loginRequest } from '../services/api';
+import { login as loginRequest, setAuthToken } from '../services/api';
 import type { UserProfile } from '../types/profile';
 
 interface AuthState {
@@ -19,10 +19,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = useCallback(async (email: string, password: string) => {
     const u = await loginRequest(email, password);
+    setAuthToken(u.token ?? null);
     setUser(u);
   }, []);
 
-  const logout = useCallback(() => setUser(null), []);
+  const logout = useCallback(() => {
+    setAuthToken(null);
+    setUser(null);
+  }, []);
 
   const value = useMemo(() => ({ user, login, logout }), [user, login, logout]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

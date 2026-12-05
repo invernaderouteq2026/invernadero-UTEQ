@@ -104,11 +104,11 @@ function renderSidebarItem(string $href, string $icon, string $label, string $cu
 
         <!-- Enlace de Desconexión / Retorno a Login -->
         <div class="pt-2 border-t border-slate-200/60 flex items-center justify-between">
-            <a href="index.php" class="text-[11px] text-rose-600 hover:text-rose-700 font-semibold flex items-center gap-1.5 transition-colors">
+            <a href="index.php" onclick="if (window.AgroPulseAPI) { window.AgroPulseAPI.clearSession(); }" class="text-[11px] text-rose-600 hover:text-rose-700 font-semibold flex items-center gap-1.5 transition-colors">
                 <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
                 <span>Cerrar Sesión</span>
             </a>
-            <span class="text-[10px] font-mono text-slate-400">Node #08</span>
+            <span class="text-[10px] font-mono text-slate-400">LITIID003</span>
         </div>
     </div>
 </aside>

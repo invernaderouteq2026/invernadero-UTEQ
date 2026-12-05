@@ -1,16 +1,29 @@
 // Express sin efectos de red: crearApp({ datos }) devuelve la app; servidor.js la pone a escuchar.
 import express from 'express';
+import { obtenerEstadoMqtt } from '../mqtt_estado.js';
 import { ErrorApi } from './formato.js';
 import { rutasMovil } from './movil.js';
 import { rutasWeb } from './web.js';
 
-export function crearApp({ datos, ahora = () => new Date() }) {
+function resolverCors(req) {
+  const conf = process.env.CORS_ORIGIN?.trim();
+  if (!conf || conf === '*') return '*';
+  const permitidos = conf.split(',').map((s) => s.trim()).filter(Boolean);
+  const origen = req.get('Origin');
+  if (origen && permitidos.includes(origen)) return origen;
+  return permitidos[0] || '*';
+}
+
+export function crearApp({ datos, ahora = () => new Date(), estadoMqtt = obtenerEstadoMqtt }) {
   const app = express();
   app.disable('x-powered-by');
+  app.set('trust proxy', 1);
 
   app.use((req, res, next) => {
+    const origin = resolverCors(req);
     res.set({
-      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Origin': origin,
+      ...(origin !== '*' && { Vary: 'Origin' }),
       'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     });
@@ -32,8 +45,27 @@ export function crearApp({ datos, ahora = () => new Date() }) {
   });
 
   app.get('/', (req, res) => res.json({ ok: true })); // la app móvil hace ping aquí (también HEAD)
+
+  app.get('/health', async (req, res) => {
+    const t0 = Date.now();
+    let dbOk = true;
+    try {
+      await datos.estadoNodos({});
+    } catch {
+      dbOk = false;
+    }
+    res.json({
+      ok: true,
+      service: 'invernadero-backend',
+      schema: 'inv',
+      uptime_s: Math.floor(process.uptime()),
+      mqtt: estadoMqtt(),
+      db: { ok: dbOk, latencyMs: dbOk ? Date.now() - t0 : null },
+    });
+  });
+
   app.use('/api/v1', rutasWeb({ datos, ahora }));
-  app.use(rutasMovil({ datos, ahora }));
+  app.use(rutasMovil({ datos, ahora, estadoMqtt }));
 
   app.use((req, res, next) => next(new ErrorApi(404, 'Ruta no encontrada')));
 

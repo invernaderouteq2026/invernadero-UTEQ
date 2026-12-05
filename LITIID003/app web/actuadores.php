@@ -2,67 +2,56 @@
 /**
  * ============================================================================
  * ARCHIVO: actuadores.php
- * PROPÓSITO: Tablero de Mando Físico de Actuadores, Riego, Clima y Automatización.
- *            Permite la intervención manual o programada sobre electroválvulas,
- *            extractores, ventilas cenitales, nebulizadores y dimmer PWM,
- *            además de gestionar las políticas activas de lógica difusa.
- * VISTA EN PDF: Página 4 (Control de Actuadores y Automatización de Clima)
+ * PROPÓSITO: Tablero de Mando Físico de Actuadores, Riego y Reglas Automáticas.
+ *            Conecta la bomba de riego (bomba_riego), el paro general y el
+ *            motor de reglas con el backend REST de AgroPulse.
  * PROYECTO: AgroPulse - Telemetría Agronómica de Precisión IoT
  * ============================================================================
  */
 
-// Título de la vista para la pestaña del navegador
 $pageTitle = 'Control de Actuadores y Automatización de Clima';
 
-// Inclusión de la cabecera HTML global
 require_once __DIR__ . '/includes/header.php';
 ?>
 
 <!-- Contenedor Maestro con Layout Dividido (Sidebar + Área de Contenido Principal) -->
 <div class="flex h-screen overflow-hidden bg-slate-50">
-    
+
     <!-- Barra Lateral de Navegación -->
     <?php require_once __DIR__ . '/includes/sidebar.php'; ?>
 
     <!-- Área de Trabajo Principal con Scroll Independiente -->
     <div class="flex-1 flex flex-col min-w-0 overflow-y-auto">
-        
+
         <!-- Barra Superior de Diagnóstico y Estado en Vivo -->
         <?php require_once __DIR__ . '/includes/topbar.php'; ?>
 
         <!-- Contenido Específico de Actuadores -->
         <main class="p-6 space-y-6">
-            
-            <!-- Franja Superior de Estado de PLC y Modos de Emergencia -->
+
+            <!-- Franja Superior de Estado y Paro de Emergencia -->
             <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
                 <div>
                     <div class="flex items-center gap-2 text-xs font-mono font-bold text-emerald-700">
-                        <span class="px-2 py-0.5 rounded bg-emerald-100 uppercase">PLC TELEMETRÍA ZONA 1</span>
-                        <span>Ciclo Vegetativo #04</span>
+                        <span class="px-2 py-0.5 rounded bg-emerald-100 uppercase">ACTUADORES • INVERNADERO 01</span>
+                        <span id="actuators-linked-summary">Vinculados: --</span>
                     </div>
-                    <h2 class="text-base font-bold text-slate-800 mt-1">Control de Actuadores y Automatización de Clima</h2>
-                    <p class="text-xs text-slate-500">Control manual directo, temporizadores de seguridad y reglas de automatización activa para Zona 1 (Cultivo de Hortalizas).</p>
+                    <h2 class="text-base font-bold text-slate-800 mt-1">Control de Actuadores y Automatización</h2>
+                    <p id="actuators-insight-text" class="text-xs text-slate-500">Control manual directo, temporizadores y reglas automáticas sincronizadas con backend.</p>
                 </div>
 
-                <!-- Botonera de Paro General y Conmutación de Modo Global -->
-                <div class="flex flex-wrap items-center gap-4">
-                    <!-- Modo Global Switch -->
-                    <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg">
-                        <span class="text-xs font-bold text-slate-700">MODO GLOBAL</span>
-                        <span class="text-[11px] text-emerald-700 font-semibold font-mono">Automático General</span>
-                        <label class="relative inline-flex items-center cursor-pointer ml-1">
-                            <input type="checkbox" checked onchange="toggleGlobalMode(this.checked)" class="sr-only peer">
-                            <div class="w-9 h-5 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
-                        </label>
+                <!-- Botonera de Refresco y Paro General -->
+                <div class="flex flex-wrap items-center gap-3">
+                    <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg text-xs font-mono">
+                        <span class="text-slate-500">Potencia Total:</span>
+                        <strong id="actuators-total-power" class="text-slate-800">--</strong>
                     </div>
 
-                    <!-- Botón de Pausa de Mantenimiento -->
-                    <button type="button" onclick="toggleMaintenancePause()" class="px-3 py-2 text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg shadow-xs flex items-center gap-1.5 transition-colors">
-                        <i data-lucide="pause-circle" class="w-3.5 h-3.5 text-slate-500"></i>
-                        <span>Pausa de Mantenimiento</span>
+                    <button type="button" onclick="loadActuatorsAndRules()" class="px-3 py-2 text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg shadow-xs flex items-center gap-1.5 transition-colors">
+                        <i data-lucide="rotate-cw" class="w-3.5 h-3.5 text-slate-500"></i>
+                        <span>Actualizar</span>
                     </button>
 
-                    <!-- Botón de Paro General (Emergency Stop) -->
                     <button type="button" onclick="triggerEmergencyStop()" class="px-3.5 py-2 text-xs font-extrabold bg-rose-600 hover:bg-rose-700 text-white rounded-lg shadow-md hover:shadow-lg flex items-center gap-1.5 transition-all">
                         <i data-lucide="alert-octagon" class="w-4 h-4"></i>
                         <span>* Paro General</span>
@@ -70,46 +59,46 @@ require_once __DIR__ . '/includes/header.php';
                 </div>
             </div>
 
-            <!-- Fila: 4 Tarjetas de Actuadores Físicos de Campo -->
+            <!-- Fila: 4 Tarjetas de Actuadores -->
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                
-                <!-- ACTUADOR 1: VÁLVULA SOLENOIDE EV-01 (RIEGO) -->
-                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-xs space-y-4 flex flex-col justify-between">
+
+                <!-- ACTUADOR 1: BOMBA DE RIEGO (bomba_riego) - HARDWARE REAL -->
+                <div class="bg-white p-5 rounded-xl border-2 border-emerald-200 shadow-xs space-y-4 flex flex-col justify-between">
                     <div>
                         <div class="flex items-center justify-between border-b border-slate-100 pb-2">
                             <div class="flex items-center gap-2">
                                 <i data-lucide="droplet" class="w-4 h-4 text-emerald-600"></i>
                                 <div>
-                                    <span class="text-[9px] font-mono text-slate-400 uppercase font-bold block">VÁLVULA EV-01</span>
-                                    <h3 class="text-xs font-bold text-slate-800">Sistema de Riego</h3>
+                                    <span class="text-[9px] font-mono text-slate-400 uppercase font-bold block">ACTUADOR: bomba_riego</span>
+                                    <h3 id="pump-name-label" class="text-xs font-bold text-slate-800">Bomba de Riego</h3>
                                 </div>
                             </div>
                             <span id="valve-status-badge" class="px-2 py-0.5 text-[9px] font-mono font-bold bg-slate-100 text-slate-600 rounded">
-                                En Reposo
+                                --
                             </span>
                         </div>
 
                         <div class="py-2 grid grid-cols-2 gap-2 text-xs font-mono">
                             <div>
-                                <span class="text-slate-400 text-[10px] block">Caudal Actual</span>
-                                <span id="valve-flow-display" class="font-extrabold text-slate-800">0.0 L/min</span>
+                                <span class="text-slate-400 text-[10px] block">Estado</span>
+                                <span id="valve-flow-display" class="font-extrabold text-slate-800">--</span>
                             </div>
                             <div>
-                                <span class="text-slate-400 text-[10px] block">Presión Línea</span>
-                                <span class="font-extrabold text-slate-800">2.4 bar</span>
+                                <span class="text-slate-400 text-[10px] block">Restante</span>
+                                <span id="valve-remaining-display" class="font-extrabold text-slate-800">--</span>
                             </div>
                         </div>
 
                         <div class="p-2.5 bg-emerald-50/60 rounded-lg border border-emerald-100 text-[11px] text-emerald-800 leading-snug">
                             <i data-lucide="git-commit" class="w-3 h-3 inline mr-1 text-emerald-600"></i>
-                            Regla vinculada: <strong>Riego si Humedad &lt; 60%</strong> por &gt;15 min continuos.
+                            <span id="pump-rule-text">Regla vinculada: --</span>
                         </div>
                     </div>
 
                     <div class="space-y-3 pt-2 border-t border-slate-100">
                         <div>
                             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">DURACIÓN MANUAL</span>
-                            <div class="grid grid-cols-4 gap-1 text-xs font-semibold">
+                            <div class="grid grid-cols-4 gap-1 text-xs font-semibold" id="water-duration-buttons">
                                 <button type="button" onclick="selectWaterDuration(1, this)" class="py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700">1m</button>
                                 <button type="button" onclick="selectWaterDuration(5, this)" class="py-1 rounded bg-emerald-700 text-white shadow-xs">5m</button>
                                 <button type="button" onclick="selectWaterDuration(15, this)" class="py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700">15m</button>
@@ -123,180 +112,130 @@ require_once __DIR__ . '/includes/header.php';
                         </button>
 
                         <div class="flex items-center justify-between text-[10px] text-slate-400 font-mono">
-                            <span>Relay Solenoide #12</span>
-                            <span class="text-slate-500">Bypass OFF</span>
+                            <span>Código: bomba_riego</span>
+                            <span class="text-emerald-700 font-semibold">Hardware Activo</span>
                         </div>
                     </div>
                 </div>
 
-                <!-- ACTUADOR 2: ILUMINACIÓN LED DIMMER PWM-03 -->
-                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-xs space-y-4 flex flex-col justify-between">
+                <!-- ACTUADOR 2: ILUMINACIÓN LED DIMMER (Sin hardware físico) -->
+                <div class="bg-slate-50/80 p-5 rounded-xl border border-dashed border-slate-300 shadow-xs space-y-4 flex flex-col justify-between opacity-75">
                     <div>
-                        <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                        <div class="flex items-center justify-between border-b border-slate-200 pb-2">
                             <div class="flex items-center gap-2">
-                                <i data-lucide="sun" class="w-4 h-4 text-amber-500"></i>
+                                <i data-lucide="sun" class="w-4 h-4 text-slate-400"></i>
                                 <div>
                                     <span class="text-[9px] font-mono text-slate-400 uppercase font-bold block">CANAL PWM-03</span>
-                                    <h3 class="text-xs font-bold text-slate-800">Iluminación LED</h3>
+                                    <h3 class="text-xs font-bold text-slate-700">Iluminación LED</h3>
                                 </div>
                             </div>
-                            <span class="px-2 py-0.5 text-[9px] font-mono font-bold bg-emerald-100 text-emerald-800 rounded">
-                                Activo (40%)
+                            <span class="px-2 py-0.5 text-[9px] font-mono font-bold bg-slate-200 text-slate-600 rounded">
+                                No instalado en hardware
                             </span>
                         </div>
 
-                        <!-- Slider Dimmer 0 - 100% -->
                         <div class="py-2 space-y-1">
                             <div class="flex items-center justify-between text-xs font-mono">
                                 <span class="text-slate-500 text-[10px] uppercase font-bold">Atenuación / Dimmer</span>
-                                <span id="led-dimmer-display" class="font-extrabold text-amber-600">40%</span>
+                                <span class="font-extrabold text-slate-500">--</span>
                             </div>
-                            <input type="range" min="0" max="100" value="40" oninput="updateLedDimmer(this.value)" class="w-full accent-amber-500 cursor-pointer">
-                            <div class="flex justify-between text-[9px] font-mono text-slate-400">
-                                <span>PAR / PPFD: 450 µmol/m²/s</span>
-                                <span>Full Spectrum</span>
-                            </div>
+                            <input type="range" min="0" max="100" value="0" disabled class="w-full accent-slate-400 cursor-not-allowed">
                         </div>
 
-                        <div class="p-2.5 bg-slate-50 rounded-lg border border-slate-200 text-[11px] text-slate-600 leading-snug">
-                            <div class="flex items-center gap-1 font-bold text-slate-800 mb-0.5">
-                                <i data-lucide="clock" class="w-3 h-3 text-amber-500"></i>
-                                <span>Fotoperiodo Programado</span>
-                            </div>
-                            <p class="text-[10px] text-slate-500">Horario activo: <strong>06:00 — 20:00</strong></p>
-                            <p class="text-[9px] font-mono text-slate-400 mt-0.5">14h Luz / 10h Oscuridad (Fase Vegetativa)</p>
+                        <div class="p-2.5 bg-white rounded-lg border border-slate-200 text-[11px] text-slate-500 leading-snug">
+                            Módulo de maqueta sin actuador físico conectado en el invernadero actual.
                         </div>
                     </div>
 
-                    <div class="space-y-2 pt-2 border-t border-slate-100">
-                        <div class="flex items-center justify-between text-xs">
-                            <div>
-                                <span class="font-bold text-slate-700 block text-[11px]">Override Manual</span>
-                                <span class="text-[10px] text-slate-400">Sobrescribir reloj astrológico</span>
-                            </div>
-                            <button type="button" onclick="showNotification('Override manual LED fijado en ON permanente', 'warning')" class="px-2.5 py-1 text-[10px] font-bold bg-emerald-700 text-white rounded shadow-xs">
-                                ENCENDIDO
-                            </button>
-                        </div>
+                    <div class="pt-2 border-t border-slate-200 flex items-center justify-between text-xs">
+                        <span class="text-[10px] font-mono text-slate-400">Control deshabilitado</span>
+                        <button type="button" disabled class="px-2.5 py-1 text-[10px] font-bold bg-slate-200 text-slate-500 rounded cursor-not-allowed">
+                            No instalado
+                        </button>
                     </div>
                 </div>
 
-                <!-- ACTUADOR 3: EXTRACTORES & VENTILA CENITAL M-02 -->
-                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-xs space-y-4 flex flex-col justify-between">
+                <!-- ACTUADOR 3: EXTRACTORES & VENTILA CENITAL (Sin hardware físico) -->
+                <div class="bg-slate-50/80 p-5 rounded-xl border border-dashed border-slate-300 shadow-xs space-y-4 flex flex-col justify-between opacity-75">
                     <div>
-                        <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                        <div class="flex items-center justify-between border-b border-slate-200 pb-2">
                             <div class="flex items-center gap-2">
-                                <i data-lucide="fan" class="w-4 h-4 text-cyan-600"></i>
+                                <i data-lucide="fan" class="w-4 h-4 text-slate-400"></i>
                                 <div>
                                     <span class="text-[9px] font-mono text-slate-400 uppercase font-bold block">EXTRACTOR M-02</span>
-                                    <h3 class="text-xs font-bold text-slate-800">Extractores & Techo</h3>
+                                    <h3 class="text-xs font-bold text-slate-700">Extractores &amp; Techo</h3>
                                 </div>
                             </div>
-                            <span class="px-2 py-0.5 text-[9px] font-mono font-bold bg-cyan-100 text-cyan-800 rounded">
-                                Vel. Media
+                            <span class="px-2 py-0.5 text-[9px] font-mono font-bold bg-slate-200 text-slate-600 rounded">
+                                No instalado en hardware
                             </span>
                         </div>
 
-                        <!-- Selector de Velocidad -->
                         <div class="py-2 space-y-1">
                             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">VELOCIDAD DEL EXTRACTOR</span>
                             <div class="grid grid-cols-4 gap-1 text-xs font-semibold">
-                                <button type="button" onclick="setExtractorSpeed('OFF', this)" class="py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-600">OFF</button>
-                                <button type="button" onclick="setExtractorSpeed('Baja', this)" class="py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-600">Baja</button>
-                                <button type="button" onclick="setExtractorSpeed('Media', this)" class="py-1 rounded bg-emerald-700 text-white shadow-xs">Media</button>
-                                <button type="button" onclick="setExtractorSpeed('Alta', this)" class="py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-600">Alta</button>
+                                <button type="button" disabled class="py-1 rounded bg-slate-200 text-slate-400 cursor-not-allowed">OFF</button>
+                                <button type="button" disabled class="py-1 rounded bg-slate-200 text-slate-400 cursor-not-allowed">Baja</button>
+                                <button type="button" disabled class="py-1 rounded bg-slate-200 text-slate-400 cursor-not-allowed">Media</button>
+                                <button type="button" disabled class="py-1 rounded bg-slate-200 text-slate-400 cursor-not-allowed">Alta</button>
                             </div>
                         </div>
 
-                        <!-- Ventila Cenital -->
-                        <div class="p-2.5 bg-slate-50 rounded-lg border border-slate-200 space-y-1 text-xs">
-                            <div class="flex justify-between font-mono">
-                                <span class="text-slate-600">Ventila Cenital Motorizada</span>
-                                <span class="font-bold text-slate-800">45% Apertura</span>
-                            </div>
-                            <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
-                                <div class="bg-cyan-600 h-full rounded-full" style="width: 45%;"></div>
-                            </div>
-                            <div class="flex justify-between text-[10px] text-slate-400 font-mono">
-                                <span>Ángulo servo: 40.5°</span>
-                                <button type="button" onclick="showNotification('Calibrando servomotor cenital #3...', 'info')" class="text-emerald-700 font-semibold hover:underline flex items-center gap-1">
-                                    <i data-lucide="sliders" class="w-3 h-3"></i>
-                                    <span>Calibrar</span>
-                                </button>
-                            </div>
+                        <div class="p-2.5 bg-white rounded-lg border border-slate-200 text-[11px] text-slate-500 leading-snug">
+                            Módulo de maqueta sin actuador físico conectado en el invernadero actual.
                         </div>
                     </div>
 
-                    <div class="pt-2 border-t border-slate-100 text-[10px] text-slate-500 font-mono">
-                        <i data-lucide="zap" class="w-3 h-3 inline mr-1 text-amber-500"></i>
-                        Regla: Disparo si Temp &gt; 26°C o CO₂ &gt; 1200 ppm.
+                    <div class="pt-2 border-t border-slate-200 text-[10px] text-slate-400 font-mono">
+                        No instalado en hardware
                     </div>
                 </div>
 
-                <!-- ACTUADOR 4: NEBULIZADOR ULTRASÓNICO NB-01 (HUMIDIFICADOR) -->
-                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-xs space-y-4 flex flex-col justify-between">
+                <!-- ACTUADOR 4: NEBULIZADOR (Sin hardware físico) -->
+                <div class="bg-slate-50/80 p-5 rounded-xl border border-dashed border-slate-300 shadow-xs space-y-4 flex flex-col justify-between opacity-75">
                     <div>
-                        <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                        <div class="flex items-center justify-between border-b border-slate-200 pb-2">
                             <div class="flex items-center gap-2">
-                                <i data-lucide="cloud-rain" class="w-4 h-4 text-blue-500"></i>
+                                <i data-lucide="cloud-rain" class="w-4 h-4 text-slate-400"></i>
                                 <div>
                                     <span class="text-[9px] font-mono text-slate-400 uppercase font-bold block">NEBULIZADOR NB-01</span>
-                                    <h3 class="text-xs font-bold text-slate-800">Humidificador</h3>
+                                    <h3 class="text-xs font-bold text-slate-700">Humidificador</h3>
                                 </div>
                             </div>
-                            <span class="px-2 py-0.5 text-[9px] font-mono font-bold bg-slate-100 text-slate-600 rounded">
-                                En Reposo
+                            <span class="px-2 py-0.5 text-[9px] font-mono font-bold bg-slate-200 text-slate-600 rounded">
+                                No instalado en hardware
                             </span>
                         </div>
 
-                        <!-- Nivel de Depósito de Agua -->
-                        <div class="py-2 space-y-1">
-                            <div class="flex justify-between text-xs font-mono">
-                                <span class="text-slate-500 text-[10px] uppercase font-bold">Depósito Agua Desmineralizada</span>
-                                <span class="font-extrabold text-blue-600">82% (Óptimo)</span>
-                            </div>
-                            <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
-                                <div class="bg-blue-500 h-full rounded-full" style="width: 82%;"></div>
-                            </div>
-                            <div class="flex justify-between text-[10px] text-slate-400 font-mono">
-                                <span>Capacidad: 50 Litros</span>
-                                <span>Autonomía est: 4 días</span>
-                            </div>
-                        </div>
-
-                        <div class="p-2.5 bg-slate-50 rounded-lg border border-slate-200 text-[11px] text-slate-600 leading-snug">
-                            <p class="font-semibold text-slate-800">Ambiente equilibrado:</p>
-                            <p class="text-[10px] text-slate-500">Humedad Relativa actual 62% HR (Set: 60-70%).</p>
+                        <div class="p-2.5 bg-white rounded-lg border border-slate-200 text-[11px] text-slate-500 leading-snug mt-3">
+                            Módulo de maqueta sin actuador físico conectado en el invernadero actual.
                         </div>
                     </div>
 
-                    <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
-                        <div>
-                            <span class="font-bold text-slate-700 block text-[11px]">Modo de Operación</span>
-                            <span class="text-[10px] font-mono text-emerald-700 font-bold">PID Automático</span>
-                        </div>
-                        <button type="button" onclick="showNotification('Modo cambiado a Mando Manual directo', 'info')" class="px-2.5 py-1 text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded transition-colors uppercase font-mono">
-                            Cambiar a Manual
+                    <div class="pt-2 border-t border-slate-200 flex items-center justify-between text-xs">
+                        <span class="text-[10px] font-mono text-slate-400">Control deshabilitado</span>
+                        <button type="button" disabled class="px-2.5 py-1 text-[10px] font-bold bg-slate-200 text-slate-500 rounded cursor-not-allowed">
+                            No instalado
                         </button>
                     </div>
                 </div>
 
             </div>
 
-            <!-- Sección: Tabla de Reglas de Automatización de Lógica Difusa -->
+            <!-- Sección: Tabla de Reglas de Automatización -->
             <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-xs space-y-4">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
                     <div>
                         <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 flex items-center gap-2">
                             <i data-lucide="cpu" class="w-4 h-4 text-emerald-600"></i>
-                            <span>Reglas de Automatización de Lógica Difusa</span>
+                            <span>Reglas de Automatización Activas</span>
                         </h3>
-                        <p class="text-xs text-slate-500">Políticas activas que evalúan matrices ambientales multi-sensor cada 5 segundos para control autónomo.</p>
+                        <p class="text-xs text-slate-500">Políticas configuradas en base de datos para disparo automático de actuadores.</p>
                     </div>
 
                     <button type="button" onclick="openAddRuleModal()" class="px-3.5 py-2 text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg shadow-sm flex items-center gap-1.5 transition-colors">
                         <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-                        <span>+ Añadir Nueva Regla / Escenario</span>
+                        <span>Crear Regla</span>
                     </button>
                 </div>
 
@@ -305,112 +244,32 @@ require_once __DIR__ . '/includes/header.php';
                     <table class="w-full text-left text-xs border-collapse">
                         <thead>
                             <tr class="border-b border-slate-200 text-slate-400 font-mono text-[10px] uppercase">
-                                <th class="py-2.5 px-3">Identificador</th>
-                                <th class="py-2.5 px-3">Nombre de la Regla</th>
-                                <th class="py-2.5 px-3">Condición Lógica</th>
-                                <th class="py-2.5 px-3">Acción Ejecutada</th>
+                                <th class="py-2.5 px-3">ID</th>
+                                <th class="py-2.5 px-3">Nombre</th>
+                                <th class="py-2.5 px-3">Estado Disparador</th>
+                                <th class="py-2.5 px-3">Actuador y Acción</th>
+                                <th class="py-2.5 px-3">Duración / Espera</th>
                                 <th class="py-2.5 px-3">Prioridad</th>
-                                <th class="py-2.5 px-3">Estado</th>
-                                <th class="py-2.5 px-3 text-right">Operación</th>
+                                <th class="py-2.5 px-3 text-right">Estado</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-slate-100 font-mono text-[11px]">
-                            <!-- Regla 1 -->
-                            <tr class="hover:bg-slate-50 transition-colors">
-                                <td class="py-3 px-3 font-bold text-slate-700">#R-01</td>
-                                <td class="py-3 px-3 font-sans">
-                                    <span class="font-bold text-slate-800 block">Control Térmico por Ventilación</span>
-                                    <span class="text-[10px] text-slate-500">Ciclo de extracción forzada</span>
-                                </td>
-                                <td class="py-3 px-3 text-slate-600">
-                                    <code class="text-cyan-700 font-bold">Temp_Aire &gt; 26.0°C OR CO2 &gt; 1200 ppm</code>
-                                </td>
-                                <td class="py-3 px-3 text-slate-700">Apertura Ventila 45% + Extractor Vel. Media</td>
-                                <td class="py-3 px-3">
-                                    <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">Alta</span>
-                                </td>
-                                <td class="py-3 px-3">
-                                    <span class="text-emerald-700 font-bold flex items-center gap-1">
-                                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                                        Armada
-                                    </span>
-                                </td>
-                                <td class="py-3 px-3 text-right font-sans">
-                                    <div class="flex items-center justify-end gap-2 text-slate-400">
-                                        <button type="button" title="Editar regla" onclick="showNotification('Editor de regla #R-01 abierto', 'info')" class="hover:text-slate-700"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i></button>
-                                        <button type="button" title="Pausar regla" onclick="showNotification('Regla #R-01 pausada temporalmente', 'warning')" class="hover:text-rose-600"><i data-lucide="power" class="w-3.5 h-3.5"></i></button>
-                                    </div>
-                                </td>
-                            </tr>
-
-                            <!-- Regla 2 -->
-                            <tr class="hover:bg-slate-50 transition-colors">
-                                <td class="py-3 px-3 font-bold text-slate-700">#R-02</td>
-                                <td class="py-3 px-3 font-sans">
-                                    <span class="font-bold text-slate-800 block">Humectación por Umbral Capacitivo</span>
-                                    <span class="text-[10px] text-slate-500">Seguridad radicular continua</span>
-                                </td>
-                                <td class="py-3 px-3 text-slate-600">
-                                    <code class="text-amber-700 font-bold">Humedad_Suelo &lt; 60% DURANTE t &gt; 15 min</code>
-                                </td>
-                                <td class="py-3 px-3 text-slate-700">Pulso Solenoide EV-01 por 5 minutos (10 L)</td>
-                                <td class="py-3 px-3">
-                                    <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800">Crítica</span>
-                                </td>
-                                <td class="py-3 px-3">
-                                    <span class="text-emerald-700 font-bold flex items-center gap-1">
-                                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                                        Activa
-                                    </span>
-                                </td>
-                                <td class="py-3 px-3 text-right font-sans">
-                                    <div class="flex items-center justify-end gap-2 text-slate-400">
-                                        <button type="button" title="Editar regla" onclick="showNotification('Editor de regla #R-02 abierto', 'info')" class="hover:text-slate-700"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i></button>
-                                        <button type="button" title="Pausar regla" onclick="showNotification('Regla #R-02 pausada', 'warning')" class="hover:text-rose-600"><i data-lucide="power" class="w-3.5 h-3.5"></i></button>
-                                    </div>
-                                </td>
-                            </tr>
-
-                            <!-- Regla 3 -->
-                            <tr class="hover:bg-slate-50 transition-colors">
-                                <td class="py-3 px-3 font-bold text-slate-700">#R-03</td>
-                                <td class="py-3 px-3 font-sans">
-                                    <span class="font-bold text-slate-800 block">Fotoperiodo Suplementario según Lux Natural</span>
-                                    <span class="text-[10px] text-slate-500">Compensación por nubosidad exterior</span>
-                                </td>
-                                <td class="py-3 px-3 text-slate-600">
-                                    <code class="text-slate-700 font-bold">Radiacion_Ext &lt; 300 W/m² AND Hora en [06:00, 20:00]</code>
-                                </td>
-                                <td class="py-3 px-3 text-slate-700">Ajustar LED PWM a 65% intensidad</td>
-                                <td class="py-3 px-3">
-                                    <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700">Normal</span>
-                                </td>
-                                <td class="py-3 px-3">
-                                    <span class="text-slate-600 font-bold flex items-center gap-1">
-                                        <span class="w-2 h-2 rounded-full bg-slate-400"></span>
-                                        Programada
-                                    </span>
-                                </td>
-                                <td class="py-3 px-3 text-right font-sans">
-                                    <div class="flex items-center justify-end gap-2 text-slate-400">
-                                        <button type="button" title="Editar regla" onclick="showNotification('Editor de regla #R-03 abierto', 'info')" class="hover:text-slate-700"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i></button>
-                                        <button type="button" title="Pausar regla" onclick="showNotification('Regla #R-03 pausada', 'warning')" class="hover:text-rose-600"><i data-lucide="power" class="w-3.5 h-3.5"></i></button>
-                                    </div>
-                                </td>
+                        <tbody id="rules-tbody" class="divide-y divide-slate-100 font-mono text-[11px]">
+                            <tr>
+                                <td colspan="7" class="py-6 text-center text-slate-500">Cargando reglas desde backend...</td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
             </div>
 
-            <!-- Fila Inferior: Watchdog HW de Fallo Seguro -->
+            <!-- Fila Inferior: Watchdog -->
             <div class="p-4 bg-slate-900 text-slate-300 rounded-xl border border-slate-800 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs font-mono">
                 <div class="flex items-center gap-2 text-amber-400">
                     <i data-lucide="shield-alert" class="w-4 h-4"></i>
                     <span>Watchdog HW activo: Si se pierde conectividad MQTT, los actuadores revierten a fallo seguro (Fail-Safe OFF).</span>
                 </div>
-                <div class="text-slate-500">
-                    Última sincronización con PLC: hace 4s
+                <div id="actuators-last-sync" class="text-slate-400">
+                    Última sincronización: --
                 </div>
             </div>
 
@@ -418,106 +277,330 @@ require_once __DIR__ . '/includes/header.php';
     </div>
 </div>
 
-<!-- Lógica Local de Actuadores -->
+<!-- Modal: Crear Nueva Regla -->
+<div id="add-rule-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full p-6 space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+                <i data-lucide="plus-circle" class="w-4 h-4 text-emerald-600"></i>
+                <span>Crear Regla de Automatización</span>
+            </h3>
+            <button type="button" onclick="closeAddRuleModal()" class="text-slate-400 hover:text-slate-600">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+        </div>
+
+        <form id="add-rule-form" class="space-y-3 text-xs">
+            <div id="rule-modal-error" class="hidden p-2.5 rounded bg-rose-50 border border-rose-200 text-rose-700"></div>
+
+            <div>
+                <label class="block font-bold text-slate-700 mb-1" for="rule-nombre">Nombre de la regla *</label>
+                <input type="text" id="rule-nombre" required placeholder="Ej: Riego automático sustrato seco" class="w-full py-2 px-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500">
+            </div>
+
+            <div>
+                <label class="block font-bold text-slate-700 mb-1" for="rule-estado">Estado disparador *</label>
+                <select id="rule-estado" required class="w-full py-2 px-3 border border-slate-300 rounded-lg bg-slate-50 focus:ring-2 focus:ring-emerald-500">
+                    <option value="">Cargando estados...</option>
+                </select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1" for="rule-actuator">Actuador *</label>
+                    <select id="rule-actuator" required class="w-full py-2 px-3 border border-slate-300 rounded-lg bg-slate-50 focus:ring-2 focus:ring-emerald-500">
+                        <option value="bomba_riego">bomba_riego (Bomba de Riego)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1" for="rule-accion">Acción *</label>
+                    <select id="rule-accion" required class="w-full py-2 px-3 border border-slate-300 rounded-lg bg-slate-50 focus:ring-2 focus:ring-emerald-500">
+                        <option value="ENCENDER">ENCENDER</option>
+                        <option value="APAGAR">APAGAR</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-3">
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1" for="rule-duracion">Duración (s)</label>
+                    <input type="number" id="rule-duracion" min="1" value="300" class="w-full py-2 px-3 border border-slate-300 rounded-lg font-mono">
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1" for="rule-espera">Espera (s)</label>
+                    <input type="number" id="rule-espera" min="0" value="600" class="w-full py-2 px-3 border border-slate-300 rounded-lg font-mono">
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1" for="rule-prioridad">Prioridad</label>
+                    <input type="number" id="rule-prioridad" min="1" max="10" value="1" class="w-full py-2 px-3 border border-slate-300 rounded-lg font-mono">
+                </div>
+            </div>
+
+            <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                <button type="button" onclick="closeAddRuleModal()" class="px-3 py-2 font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg">Cancelar</button>
+                <button id="rule-submit-btn" type="submit" class="px-4 py-2 font-bold bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg">Guardar Regla</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Lógica de Actuadores conectada al Backend REST -->
 <script>
-    /**
-     * Alterna el modo global de automatización.
-     * @param {boolean} isAuto Si el modo automático está encendido.
-     */
-    function toggleGlobalMode(isAuto) {
-        showNotification(isAuto ? 'Modo Global: AUTOMÁTICO GENERAL activado' : 'Modo Global: MANDO MANUAL MANUAL forzado', isAuto ? 'success' : 'warning');
-    }
+    let selectedDurationMinutes = 5;
+    let pumpIsActive = false;
 
-    /**
-     * Pausa temporalmente las rutinas por mantenimiento.
-     */
-    function toggleMaintenancePause() {
-        showNotification('Pausa de mantenimiento por 30 minutos programada', 'warning');
-    }
-
-    /**
-     * Dispara el paro general de emergencia sobre todos los relés.
-     */
-    function triggerEmergencyStop() {
-        if (confirm('¿CONFIRMAR PARO GENERAL DE EMERGENCIA?\nTodos los actuadores, solenoides y motores se apagarán de inmediato.')) {
-            document.getElementById('valve-status-badge').innerText = 'PARO SEGURIDAD';
-            document.getElementById('valve-status-badge').className = 'px-2 py-0.5 text-[9px] font-mono font-bold bg-rose-100 text-rose-800 rounded';
-            document.getElementById('valve-flow-display').innerText = '0.0 L/min';
-            showNotification('PARO GENERAL EJECUTADO: Actuadores en estado desenergizado', 'error');
-        }
-    }
-
-    /**
-     * Selecciona la duración del riego manual en botones.
-     */
     function selectWaterDuration(mins, btnElement) {
-        const buttons = btnElement.parentElement.children;
-        for (let b of buttons) {
-            b.className = 'py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700';
+        const container = document.getElementById('water-duration-buttons');
+        if (container) {
+            for (const b of container.children) {
+                b.className = 'py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700';
+            }
         }
-        btnElement.className = 'py-1 rounded bg-emerald-700 text-white shadow-xs';
+        if (btnElement) {
+            btnElement.className = 'py-1 rounded bg-emerald-700 text-white shadow-xs';
+        }
+
+        if (mins === 'custom') {
+            const input = prompt('Ingresa duración manual en minutos (1 a 120):', String(selectedDurationMinutes));
+            const parsed = parseInt(input, 10);
+            if (!Number.isNaN(parsed) && parsed >= 1 && parsed <= 120) {
+                selectedDurationMinutes = parsed;
+                showNotification('Duración personalizada fijada en ' + parsed + ' min', 'info');
+            }
+        } else {
+            selectedDurationMinutes = Number(mins) || 5;
+        }
     }
 
-    /**
-     * Conmuta la válvula de riego principal.
-     */
-    let isWatering = false;
-    function toggleMainWaterValve() {
-        isWatering = !isWatering;
+    function renderPumpState(pump, meta) {
+        const api = window.AgroPulseAPI;
         const btn = document.getElementById('valve-main-btn');
         const badge = document.getElementById('valve-status-badge');
         const flow = document.getElementById('valve-flow-display');
+        const remainingEl = document.getElementById('valve-remaining-display');
+        const ruleEl = document.getElementById('pump-rule-text');
+        const nameEl = document.getElementById('pump-name-label');
 
-        if (isWatering) {
+        const linkedEl = document.getElementById('actuators-linked-summary');
+        const powerEl = document.getElementById('actuators-total-power');
+        const insightEl = document.getElementById('actuators-insight-text');
+
+        if (meta) {
+            if (linkedEl) linkedEl.textContent = 'Vinculados: ' + (meta.linked != null ? meta.linked : '--');
+            if (powerEl) powerEl.textContent = meta.totalPower != null ? meta.totalPower : '--';
+            if (insightEl && meta.insight && meta.insight.text) {
+                insightEl.textContent = meta.insight.text;
+            }
+        }
+
+        if (!pump) return;
+
+        pumpIsActive = Boolean(pump.on);
+        if (nameEl) nameEl.textContent = pump.name || 'Bomba de Riego';
+        if (ruleEl) ruleEl.textContent = 'Regla vinculada: ' + (pump.rule || 'Sin regla asignada');
+        if (remainingEl) remainingEl.textContent = pump.remaining || '--';
+
+        if (pumpIsActive) {
             btn.innerHTML = '<i data-lucide="square" class="w-3.5 h-3.5"></i><span>Detener Riego</span>';
             btn.className = 'w-full py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-lg shadow-sm flex items-center justify-center gap-1.5 transition-colors';
-            badge.innerText = 'ABIERTA (4.2 L/m)';
+            badge.textContent = 'ACTIVA';
             badge.className = 'px-2 py-0.5 text-[9px] font-mono font-bold bg-emerald-100 text-emerald-800 rounded';
-            flow.innerText = '4.2 L/min';
-            showNotification('Válvula solenoide EV-01 activada', 'success');
+            flow.textContent = pump.statusText || 'Encendida';
         } else {
-            btn.innerHTML = '<i data-lucide="play" class="w-3.5 h-3.5"></i><span>Iniciar Riego Manual</span>';
+            btn.innerHTML = '<i data-lucide="play" class="w-3.5 h-3.5"></i><span>Iniciar Riego Manual (' + selectedDurationMinutes + 'm)</span>';
             btn.className = 'w-full py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-lg shadow-sm flex items-center justify-center gap-1.5 transition-colors';
-            badge.innerText = 'En Reposo';
+            badge.textContent = 'En Reposo';
             badge.className = 'px-2 py-0.5 text-[9px] font-mono font-bold bg-slate-100 text-slate-600 rounded';
-            flow.innerText = '0.0 L/min';
-            showNotification('Válvula solenoide EV-01 cerrada', 'info');
+            flow.textContent = pump.statusText || 'Apagada';
         }
-        lucide.createIcons();
+
+        if (typeof lucide !== 'undefined') lucide.createIcons();
     }
 
-    /**
-     * Actualiza el valor del dimmer LED.
-     * @param {number|string} val Porcentaje de potencia PWM.
-     */
-    function updateLedDimmer(val) {
-        document.getElementById('led-dimmer-display').innerText = val + '%';
-    }
-
-    /**
-     * Asigna la velocidad del extractor.
-     */
-    function setExtractorSpeed(speed, btnElement) {
-        const buttons = btnElement.parentElement.children;
-        for (let b of buttons) {
-            b.className = 'py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-600';
-        }
-        btnElement.className = 'py-1 rounded bg-emerald-700 text-white shadow-xs';
-        showNotification(`Extractor M-02 fijado en velocidad ${speed}`, 'info');
-    }
-
-    /**
-     * Despliega formulario para agregar una nueva regla.
-     */
-    function openAddRuleModal() {
-        const name = prompt('Nombre de la nueva regla de automatización:');
-        if (name) {
-            showNotification(`Regla '${name}' añadida con prioridad Normal y estado Armada`, 'success');
+    async function loadActuatorsState() {
+        const api = window.AgroPulseAPI;
+        try {
+            const res = await api.request('/actuadores');
+            const list = res && Array.isArray(res.actuators) ? res.actuators : [];
+            const pump = list.find((a) => a && a.id === 'bomba_riego') || list[0] || null;
+            renderPumpState(pump, res);
+            const syncEl = document.getElementById('actuators-last-sync');
+            if (syncEl) {
+                syncEl.textContent = 'Última sincronización: ' + new Date().toLocaleTimeString('es-MX');
+            }
+        } catch (err) {
+            showNotification((err && err.message) || 'No se pudo consultar /actuadores', 'error');
         }
     }
+
+    async function loadRulesTable() {
+        const api = window.AgroPulseAPI;
+        const tbody = document.getElementById('rules-tbody');
+        if (!tbody) return;
+
+        try {
+            const res = await api.request('/api/v1/rules');
+            const rules = res && Array.isArray(res.data) ? res.data : [];
+
+            if (rules.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" class="py-6 text-center text-slate-500">No hay reglas registradas.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = rules.map((r) => {
+                const active = Boolean(r.activa);
+                const statusBadge = active
+                    ? '<span class="text-emerald-700 font-bold inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>Activa</span>'
+                    : '<span class="text-slate-500 font-bold inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-slate-400"></span>Inactiva</span>';
+
+                const actuatorLabel = r.actuador_codigo || r.actuador || r.actuador_id || '--';
+
+                return '<tr class="hover:bg-slate-50 transition-colors">' +
+                    '<td class="py-3 px-3 font-bold text-slate-700">#' + api.escapeHtml(r.id) + '</td>' +
+                    '<td class="py-3 px-3 font-sans font-bold text-slate-800">' + api.escapeHtml(r.nombre || '--') + '</td>' +
+                    '<td class="py-3 px-3"><code class="text-cyan-700 font-bold">' + api.escapeHtml(r.estado_disparador || '--') + '</code></td>' +
+                    '<td class="py-3 px-3 text-slate-700">' + api.escapeHtml(actuatorLabel) + ' &rarr; <strong>' + api.escapeHtml(r.accion || '--') + '</strong></td>' +
+                    '<td class="py-3 px-3 text-slate-600">' + api.escapeHtml(r.duracion_s != null ? r.duracion_s + 's' : '--') + ' / ' + api.escapeHtml(r.espera_s != null ? r.espera_s + 's' : '--') + '</td>' +
+                    '<td class="py-3 px-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700">' + api.escapeHtml(r.prioridad != null ? r.prioridad : '--') + '</span></td>' +
+                    '<td class="py-3 px-3 text-right">' + statusBadge + '</td>' +
+                    '</tr>';
+            }).join('');
+        } catch (err) {
+            tbody.innerHTML = '<tr><td colspan="7" class="py-6 text-center text-rose-600">' + api.escapeHtml((err && err.message) || 'Error al cargar reglas') + '</td></tr>';
+        }
+    }
+
+    async function loadActuatorsAndRules() {
+        await Promise.all([loadActuatorsState(), loadRulesTable()]);
+    }
+
+    async function toggleMainWaterValve() {
+        const api = window.AgroPulseAPI;
+        const btn = document.getElementById('valve-main-btn');
+        const action = pumpIsActive ? 'STOP' : 'START';
+
+        if (btn) btn.disabled = true;
+        try {
+            await api.request('/api/v1/actuators/command', {
+                method: 'POST',
+                body: {
+                    actuator_code: 'bomba_riego',
+                    action: action,
+                    parameters: { duration_minutes: selectedDurationMinutes }
+                }
+            });
+            showNotification(
+                action === 'START'
+                    ? 'bomba_riego activada por ' + selectedDurationMinutes + ' min'
+                    : 'bomba_riego detenida',
+                action === 'START' ? 'success' : 'info'
+            );
+            await loadActuatorsState();
+        } catch (err) {
+            showNotification((err && err.message) || 'Error al enviar comando a bomba_riego', 'error');
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    }
+
+    async function triggerEmergencyStop() {
+        if (!confirm('¿CONFIRMAR PARO GENERAL DE EMERGENCIA?\nSe detendrán todos los actuadores activos en el backend.')) {
+            return;
+        }
+        try {
+            await window.AgroPulseAPI.request('/actuadores/detener-todo', { method: 'POST' });
+            showNotification('PARO GENERAL EJECUTADO en todos los actuadores', 'error');
+            await loadActuatorsState();
+        } catch (err) {
+            showNotification((err && err.message) || 'Error al ejecutar paro general', 'error');
+        }
+    }
+
+    async function openAddRuleModal() {
+        const modal = document.getElementById('add-rule-modal');
+        const stateSelect = document.getElementById('rule-estado');
+        const errorBox = document.getElementById('rule-modal-error');
+        const api = window.AgroPulseAPI;
+
+        if (errorBox) errorBox.classList.add('hidden');
+        if (modal) modal.classList.remove('hidden');
+
+        if (stateSelect) {
+            stateSelect.innerHTML = '<option value="">Cargando estados...</option>';
+            try {
+                const res = await api.request('/api/v1/states');
+                const states = res && Array.isArray(res.data) ? res.data : [];
+                if (states.length === 0) {
+                    stateSelect.innerHTML = '<option value="">Sin estados disponibles</option>';
+                } else {
+                    stateSelect.innerHTML = states.map((s) => {
+                        const code = api.escapeHtml(s.codigo);
+                        const desc = api.escapeHtml(s.descripcion || s.categoria || s.codigo);
+                        return '<option value="' + code + '">' + code + ' — ' + desc + '</option>';
+                    }).join('');
+                }
+            } catch (err) {
+                stateSelect.innerHTML = '<option value="">Error al cargar estados</option>';
+                if (errorBox) {
+                    errorBox.textContent = (err && err.message) || 'No se pudieron cargar los estados desde /api/v1/states';
+                    errorBox.classList.remove('hidden');
+                }
+            }
+        }
+    }
+
+    function closeAddRuleModal() {
+        const modal = document.getElementById('add-rule-modal');
+        if (modal) modal.classList.add('hidden');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        loadActuatorsAndRules();
+
+        const form = document.getElementById('add-rule-form');
+        if (form) {
+            form.addEventListener('submit', async (event) => {
+                event.preventDefault();
+                const errorBox = document.getElementById('rule-modal-error');
+                const submitBtn = document.getElementById('rule-submit-btn');
+                if (errorBox) errorBox.classList.add('hidden');
+
+                const payload = {
+                    nombre: document.getElementById('rule-nombre').value.trim(),
+                    estado_disparador: document.getElementById('rule-estado').value,
+                    actuator_code: document.getElementById('rule-actuator').value || 'bomba_riego',
+                    accion: document.getElementById('rule-accion').value,
+                    duracion_s: parseInt(document.getElementById('rule-duracion').value, 10) || undefined,
+                    espera_s: parseInt(document.getElementById('rule-espera').value, 10) || undefined,
+                    prioridad: parseInt(document.getElementById('rule-prioridad').value, 10) || undefined
+                };
+
+                submitBtn.disabled = true;
+                try {
+                    await window.AgroPulseAPI.request('/api/v1/rules', {
+                        method: 'POST',
+                        body: payload
+                    });
+                    closeAddRuleModal();
+                    form.reset();
+                    showNotification('Regla creada exitosamente en el backend', 'success');
+                    await loadRulesTable();
+                } catch (err) {
+                    const msg = (err && err.message) || 'Error al crear regla';
+                    if (errorBox) {
+                        errorBox.textContent = msg;
+                        errorBox.classList.remove('hidden');
+                    }
+                    showNotification(msg, 'error');
+                } finally {
+                    submitBtn.disabled = false;
+                }
+            });
+        }
+    });
 </script>
 
-<?php 
-// Inclusión del cierre de documento y scripts globales
-require_once __DIR__ . '/includes/footer.php'; 
+<?php
+require_once __DIR__ . '/includes/footer.php';
 ?>

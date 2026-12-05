@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 import {
   EnvironmentChartCard,
   GreenhouseStatusCard,
@@ -44,10 +44,13 @@ export function HomeScreen({ navigation }: TabScreenProps<'Inicio'>) {
     try {
       await toggleManualIrrigation(!irrigating);
       setIrrigating((v) => !v);
+    } catch (e) {
+      Alert.alert('Error', e instanceof Error ? e.message : 'No se pudo actualizar el riego manual.');
     } finally {
       setBusy(false);
+      await refresh();
     }
-  }, [irrigating]);
+  }, [irrigating, refresh]);
 
   return (
     <TabScreenLayout refreshing={refreshing} onRefresh={refresh}>

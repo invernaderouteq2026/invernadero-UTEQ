@@ -95,15 +95,22 @@ export function crearDatos() {
 
     upsertUmbral: (ctx, fila) => q(ctx, (c) => c.from('umbral').upsert(fila, { onConflict: 'cultivo_id,variable_id' })),
 
-    /** Reglas activas con el nombre de su actuador (dos consultas simples, sin depender de FKs embebidas). */
+    /** Reglas activas con el nombre y código de su actuador (dos consultas simples, sin depender de FKs embebidas). */
     async reglas(ctx) {
       const [reglas, acts] = await Promise.all([
-        q(ctx, (c) => c.from('regla_automatizacion').select('id,nombre,estado_disparador,actuador_id,accion,duracion_s,prioridad').eq('activa', true).order('prioridad')),
-        q(ctx, (c) => c.from('actuador').select('id,nombre')),
+        q(ctx, (c) => c.from('regla_automatizacion').select('id,nombre,estado_disparador,actuador_id,accion,duracion_s,espera_s,prioridad,activa').eq('activa', true).order('prioridad')),
+        q(ctx, (c) => c.from('actuador').select('id,codigo,nombre')),
       ]);
-      const nombre = new Map(acts.map((a) => [a.id, a.nombre]));
-      return reglas.map((r) => ({ ...r, actuador: nombre.get(r.actuador_id) ?? null }));
+      const mapa = new Map(acts.map((a) => [a.id, a]));
+      return reglas.map((r) => ({
+        ...r,
+        actuador: mapa.get(r.actuador_id)?.nombre ?? null,
+        actuador_codigo: mapa.get(r.actuador_id)?.codigo ?? null,
+      }));
     },
+
+    crearRegla: (ctx, fila) =>
+      q(ctx, (c) => c.from('regla_automatizacion').insert(fila).select('*').single()),
 
     actuadores: (ctx) => q(ctx, (c) => c.from('actuador').select('*').order('id')),
 
@@ -112,6 +119,12 @@ export function crearDatos() {
 
     prediccion: async (ctx) =>
       (await q(ctx, (c) => c.from('prediccion_ia').select('detalle,generado_en').eq('tipo', 'RECOMENDACION').order('generado_en', { ascending: false }).limit(1)))[0] ?? null,
+
+    predicciones: (ctx, limite = 10) =>
+      q(ctx, (c) => c.from('prediccion_ia').select('id,nodo_id,variable_id,modelo,tipo,generado_en,objetivo_en,valor,confianza,detalle').order('generado_en', { ascending: false }).limit(limite)),
+
+    estadosSensor: (ctx) =>
+      q(ctx, (c) => c.from('estado_sensor').select('codigo,categoria,descripcion,accion_sugerida').order('codigo')),
 
     crearComando: (ctx, fila) =>
       q(ctx, (c) => c.from('comando_actuador').insert({ ...fila, origen: 'MANUAL' }).select('id,estado').single()),
