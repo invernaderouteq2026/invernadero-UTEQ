@@ -1,4 +1,7 @@
-// Punto de entrada unificado (npm start): arranca puente MQTT-PostgreSQL, motor de reglas y asesor IA periódico.
+// Punto de entrada de producción (npm start): arranca únicamente el pool compartido de PostgreSQL,
+// el puente MQTT-PostgreSQL, el motor de reglas agronómicas y el asesor IA periódico.
+// Las herramientas locales (tablero_local.js, puente_usb.js, simulador_esp32.js) se ejecutan
+// por separado mediante sus propios scripts opcionales en package.json.
 import { ejecutarAsesorIa } from './asesor_ia.js';
 import { cargarConfig } from './config.js';
 import { crearPool } from './db.js';

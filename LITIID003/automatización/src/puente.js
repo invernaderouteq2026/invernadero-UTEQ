@@ -49,6 +49,7 @@ export async function crearPuente(config, { log = console.log, pool: poolExterno
   ];
 
   let timerRespaldo = null;
+  let timerHeartbeat = null;
   let cerrando = false;
   let despachando = false;
 
@@ -60,6 +61,22 @@ export async function crearPuente(config, { log = console.log, pool: poolExterno
     password: config.mqtt.password,
   });
 
+  async function enviarHeartbeat() {
+    if (cerrando || !mq.connected) return false;
+    try {
+      // Comprueba que PostgreSQL responda; si la BD cayó, NO envía heartbeat para activar el Watchdog del ESP32
+      await pool.query('SELECT 1');
+      const hb = JSON.stringify({ actuador: 'bomba_riego', accion: 'HEARTBEAT' });
+      await new Promise((res, rej) => {
+        mq.publish(config.mqtt.topics.comandos, hb, { qos: 0 }, (err) => (err ? rej(err) : res()));
+      });
+      return true;
+    } catch (err) {
+      aviso(`WARN heartbeat omitido (BD/MQTT no disponible): ${err.message}`);
+      return false;
+    }
+  }
+
   async function ingestarTelemetria(topic, mensaje) {
     const recibidoEn = new Date().toISOString();
     const { payloadJson, motivo } = prepararPayloadParaBd(mensaje);
@@ -69,14 +86,17 @@ export async function crearPuente(config, { log = console.log, pool: poolExterno
       [payloadJson, topic, recibidoEn],
     );
     await pool.query("SELECT pg_notify('canal_telemetria', $1)", [String(row?.id ?? '')]);
+    await enviarHeartbeat();
     return row?.id ?? null;
   }
 
   async function publicarComando(cmd) {
+    const esPruebaHw = typeof cmd.motivo === 'string' && cmd.motivo.startsWith('[PRUEBA_HW]');
+    const accionWire = esPruebaHw && cmd.accion === 'ENCENDER' ? 'PRUEBA_BOMBA' : cmd.accion;
     const payload = {
       id: Number(cmd.id),
       actuador: cmd.actuador_codigo,
-      accion: cmd.accion,
+      accion: accionWire,
       ...(cmd.duracion_s != null && { duracion_s: Number(cmd.duracion_s) }),
       ...(cmd.valor != null && { valor: Number(cmd.valor) }),
     };
@@ -103,7 +123,7 @@ export async function crearPuente(config, { log = console.log, pool: poolExterno
     despachando = true;
     try {
       const { rows } = await pool.query(
-        `SELECT c.id, c.accion, c.duracion_s, c.valor, a.codigo AS actuador_codigo
+        `SELECT c.id, c.accion, c.duracion_s, c.valor, c.motivo, a.codigo AS actuador_codigo
            FROM inv.comando_actuador c
            JOIN inv.actuador a ON a.id = c.actuador_id
            JOIN inv.nodo n     ON n.id = a.nodo_id
@@ -257,22 +277,28 @@ export async function crearPuente(config, { log = console.log, pool: poolExterno
     }
   });
 
-  // Despacho inicial + polling de respaldo cada evalIntervalMs
+  // Despacho inicial + heartbeat Watchdog + polling de respaldo cada evalIntervalMs
   await despacharPendientes();
+  await enviarHeartbeat();
   timerRespaldo = setInterval(() => {
     void despacharPendientes();
     void expirarAtorados();
   }, config.evalIntervalMs);
+  timerHeartbeat = setInterval(() => {
+    void enviarHeartbeat();
+  }, config.heartbeatIntervalMs ?? 30_000);
 
   aviso(`activo (BD=${redactarUrl(config.databaseUrl)}, MQTT=${config.mqtt.url}, ingesta=${ingestarTelemetriaActiva})`);
 
   return {
     despacharPendientes,
     expirarAtorados,
+    enviarHeartbeat,
     async cerrar() {
       if (cerrando) return;
       cerrando = true;
       if (timerRespaldo) clearInterval(timerRespaldo);
+      if (timerHeartbeat) clearInterval(timerHeartbeat);
       await mq.endAsync().catch(() => {});
       await listenClient.end().catch(() => {});
       if (!poolExterno) await pool.end().catch(() => {});

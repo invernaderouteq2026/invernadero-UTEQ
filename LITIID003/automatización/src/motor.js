@@ -100,7 +100,7 @@ export async function crearMotor(config, { log = console.log, frescuraMs = FRESC
       const actuador = actuadorRes.rows[0];
       if (!nodo || !actuador) return;
 
-      const [reglasRes, activosRes, ultimoEncRes] = await Promise.all([
+      const [reglasRes, activosRes, ultimoEncRes, pruebaHwRes] = await Promise.all([
         pool.query(
           `SELECT id, nombre, estado_disparador, accion, duracion_s, espera_s, prioridad, activa
              FROM inv.regla_automatizacion
@@ -126,7 +126,22 @@ export async function crearMotor(config, { log = console.log, frescuraMs = FRESC
             LIMIT 1`,
           [actuador.id],
         ),
+        pool.query(
+          `SELECT id
+             FROM inv.comando_actuador
+            WHERE actuador_id = $1
+              AND motivo LIKE '[PRUEBA_HW]%'
+              AND estado IN ('PENDIENTE', 'ENVIADO', 'CONFIRMADO')
+              AND creado_en >= now() - make_interval(secs => coalesce(duracion_s, 5) + 3)
+            LIMIT 1`,
+          [actuador.id],
+        ),
       ]);
+
+      // Durante una prueba diagnóstica directa de hardware no interrumpir con P1
+      if (pruebaHwRes.rows.length > 0) {
+        return null;
+      }
 
       const hayEncenderActivo = activosRes.rows.some((c) => c.accion === 'ENCENDER');
       const hayApagarActivo = activosRes.rows.some((c) => c.accion === 'APAGAR');

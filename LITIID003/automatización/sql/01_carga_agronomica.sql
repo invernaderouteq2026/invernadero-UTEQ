@@ -64,7 +64,7 @@ WITH reglas(nombre, estado_disparador, accion, duracion_s, espera_s, prioridad, 
         ('P2: Cortar riego por inundación (> 75 %)',      'PELIGRO_INUNDACION',         'APAGAR',   NULL::int, 0,   2, true),
         ('P3: Bloquear riego por frío extremo',           'ALERTA_FRIO_CRITICO',        'APAGAR',   NULL::int, 0,   3, true),
         ('P3: Inhibir riego por riesgo de hongos (>85%)', 'ALERTA_HUMEDAD_ALTA_HONGOS', 'APAGAR',   NULL::int, 0,   3, true),
-        ('P4: Regar cuando el sustrato esté seco (<35%)', 'RIEGO_NECESARIO',            'ENCENDER', 10,        300, 4, true)
+        ('P4: Regar cuando el sustrato esté seco (<35%)', 'RIEGO_NECESARIO',            'ENCENDER', 300,       310, 4, true)
 ),
 bomba AS (
     SELECT a.id AS actuador_id

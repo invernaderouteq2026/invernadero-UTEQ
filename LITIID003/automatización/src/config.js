@@ -94,7 +94,13 @@ export function cargarConfig({ env = process.env, skipDotEnv = false } = {}) {
     nodoCodigo: env.NODO_CODIGO || 'invernadero_albahaca_01',
     evalIntervalMs: enteroPositivo(env.EVAL_INTERVAL_MS, 3000),
     cmdTimeoutMs: enteroPositivo(env.CMD_TIMEOUT_MS, 15000),
+    heartbeatIntervalMs: enteroPositivo(env.HEARTBEAT_INTERVAL_MS, 30000),
     iaIntervalMs: env.IA_INTERVAL_MS === '0' ? 0 : enteroPositivo(env.IA_INTERVAL_MS, 300000),
+    apiBaseUrl: env.API_BASE_URL || 'https://invernadero-uteq-production.up.railway.app',
+    webAppUrl: env.WEB_APP_URL || 'https://litiid003-web-production.up.railway.app',
+    apiEmail: env.API_EMAIL || undefined,
+    apiPassword: env.API_PASSWORD || undefined,
+    tableroPort: env.TABLERO_PORT !== undefined ? Number(env.TABLERO_PORT) : 0,
     mqtt: {
       url: env.MQTT_URL || 'mqtt://localhost:1883',
       username: env.MQTT_USERNAME || undefined,

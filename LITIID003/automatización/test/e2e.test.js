@@ -223,4 +223,44 @@ describe('E2E local: broker Aedes + puente + motor + gemelo ESP32 + PostgreSQL 1
       await puente.cerrar();
     }
   });
+
+  it('Watchdog híbrido: sin servidor activa respaldo autónomo local (con candado estricto HC-SR04) y cede control al volver heartbeat', async () => {
+    // 1. Arranca gemelo ESP32 conectado al broker pero SIN puente ni motor, con watchdog corto (150 ms)
+    const esp32 = await crearGemeloEsp32(config, {
+      escenario: 'seco',
+      watchdogMs: 150,
+      autoPublicar: false,
+      log: () => {},
+    });
+
+    try {
+      // Esperar a que venza el watchdog sin respuesta del servidor
+      await new Promise((r) => setTimeout(r, 200));
+      await esp32.publicarTelemetria();
+      assert.equal(esp32.bombaEncendida, true);
+      assert.equal(esp32.estadoActual.motivoBomba, 'AUTONOMO_SUSTRATO_BAJO');
+
+      // 2. Si el HC-SR04 se desconecta/falla (modo estricto), corta de inmediato incluso en modo autónomo
+      esp32.setEstado({ errorUltrasonico: true });
+      await esp32.publicarTelemetria();
+      assert.equal(esp32.bombaEncendida, false);
+      assert.equal(esp32.estadoActual.motivoBomba, 'ERROR_ULTRASONICO');
+
+      // 3. Se restablece HC-SR04: vuelve a regar en autónomo
+      esp32.setEstado({ errorUltrasonico: false, nivelTanque: 70 });
+      await esp32.publicarTelemetria();
+      assert.equal(esp32.bombaEncendida, true);
+
+      // 4. Sube el puente del servidor y envía heartbeat -> ESP32 cede el control autónomo al servidor
+      const puente = await crearPuente({ ...config, heartbeatIntervalMs: 100 }, { log: () => {} });
+      try {
+        await esperarHasta(() => esp32.estadoActual.motivoBomba === 'SERVIDOR_RESTABLECIDO');
+        assert.equal(esp32.bombaEncendida, false);
+      } finally {
+        await puente.cerrar();
+      }
+    } finally {
+      await esp32.cerrar();
+    }
+  });
 });

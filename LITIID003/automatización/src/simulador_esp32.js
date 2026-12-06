@@ -103,7 +103,7 @@ export function construirTelemetriaEsp32(estado) {
 
 export async function crearGemeloEsp32(
   config,
-  { escenario = 'normal', intervaloMs = 15000, autoPublicar = true, log = console.log } = {},
+  { escenario = 'normal', intervaloMs = 15000, watchdogMs = 120000, autoPublicar = true, log = console.log } = {},
 ) {
   const aviso = (t) => log(`[${hora()}][esp32-sim] ${t}`);
   const base = ESCENARIOS[escenario] ?? ESCENARIOS.normal;
@@ -119,7 +119,18 @@ export async function crearGemeloEsp32(
   let timerEnvio = null;
   let comandoActivoId = null;
   let ultimoIdProcesado = null;
+  let recibioLatidoServidor = false;
+  let ultimoLatidoMs = 0;
+  let momentoConexionMs = Date.now();
+  let riegoAutonomoActivo = false;
   let cerrando = false;
+
+  function controlRemotoVigente() {
+    if (!mq.connected) return false;
+    const ahora = Date.now();
+    if (recibioLatidoServidor) return ahora - ultimoLatidoMs < watchdogMs;
+    return ahora - momentoConexionMs < watchdogMs;
+  }
 
   const mq = mqtt.connect(config.mqtt.url, {
     clientId: `esp32_sim_${process.pid}_${Math.random().toString(16).slice(2, 8)}`,
@@ -187,6 +198,19 @@ export async function crearGemeloEsp32(
     const id = cmd.id ?? null;
     const idNum = id !== null && Number.isInteger(Number(id)) && Number(id) >= 0 ? Number(id) : null;
 
+    ultimoLatidoMs = Date.now();
+    recibioLatidoServidor = true;
+
+    if (accion === 'HEARTBEAT') {
+      if (riegoAutonomoActivo) {
+        riegoAutonomoActivo = false;
+        estado.bombaEncendida = false;
+        estado.motivoBomba = 'SERVIDOR_RESTABLECIDO';
+        aviso('heartbeat recibido: cediendo control autónomo al servidor');
+      }
+      return;
+    }
+
     if (idNum !== null && idNum === ultimoIdProcesado && (accion === 'ENCENDER' || accion === 'APAGAR')) {
       aviso(`comando duplicado QoS1 #${idNum} (${accion}): re-confirmando sin re-ejecutar`);
       await publicar(config.mqtt.topics.confirmacion, {
@@ -201,6 +225,7 @@ export async function crearGemeloEsp32(
     }
 
     if (accion === 'APAGAR') {
+      riegoAutonomoActivo = false;
       cancelarTemporizador();
       estado.bombaEncendida = false;
       estado.motivoBomba = 'COMANDO_REMOTO_APAGAR';
@@ -219,6 +244,7 @@ export async function crearGemeloEsp32(
     }
 
     if (accion === 'ENCENDER') {
+      riegoAutonomoActivo = false;
       if (estado.errorUltrasonico || estado.nivelTanque <= 15) {
         estado.bombaEncendida = false;
         estado.motivoBomba = estado.errorUltrasonico ? 'ERROR_ULTRASONICO' : 'ALERTA_TANQUE_VACIO';
@@ -305,8 +331,26 @@ export async function crearGemeloEsp32(
 
   async function publicarTelemetria() {
     await aplicarCandadoFisico();
+    if (!controlRemotoVigente()) {
+      const bloqueoTanque = Boolean(estado.errorUltrasonico || estado.nivelTanque <= 15);
+      const promSuelo = estado.suelo.reduce((a, b) => a + b, 0) / estado.suelo.length;
+      if (bloqueoTanque) {
+        riegoAutonomoActivo = false;
+        estado.bombaEncendida = false;
+        estado.motivoBomba = estado.errorUltrasonico ? 'ERROR_ULTRASONICO' : 'ALERTA_TANQUE_VACIO';
+      } else if (promSuelo < 35) {
+        cancelarTemporizador();
+        estado.bombaEncendida = true;
+        riegoAutonomoActivo = true;
+        estado.motivoBomba = 'AUTONOMO_SUSTRATO_BAJO';
+      } else if (promSuelo >= 75) {
+        riegoAutonomoActivo = false;
+        estado.bombaEncendida = false;
+        estado.motivoBomba = 'AUTONOMO_HUMEDAD_OPTIMA';
+      }
+    }
     const pkt = construirTelemetriaEsp32(estado);
-    await publicar(config.mqtt.topics.telemetria, pkt);
+    if (mq.connected) await publicar(config.mqtt.topics.telemetria, pkt);
     return pkt;
   }
 

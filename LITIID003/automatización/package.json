@@ -9,11 +9,14 @@
   },
   "scripts": {
     "check": "node src/check.js",
+    "check:api": "node src/api_cliente.js",
     "seed:agronomia": "node src/seed.js",
     "start": "node src/index.js",
     "puente": "node src/puente.js",
     "motor": "node src/motor.js",
     "ia": "node src/asesor_ia.js",
+    "tablero": "node src/tablero_local.js",
+    "usb": "node src/puente_usb.js",
     "simulador": "node src/simulador_esp32.js",
     "test": "node --test --test-concurrency=1 \"test/*.test.js\""
   },
