@@ -15,20 +15,20 @@ $pageTitle = 'Dashboard de Monitoreo en Tiempo Real';
 require_once __DIR__ . '/includes/header.php';
 ?>
 
-<!-- Contenedor Maestro con Layout Dividido (Sidebar + Área de Contenido Principal) -->
-<div class="flex h-screen overflow-hidden bg-slate-50">
+<!-- Contenedor Maestro con Layout Dividido (Sidebar Drawer en móvil + Fijo en escritorio) -->
+<div class="flex min-h-screen lg:h-screen lg:overflow-hidden bg-slate-50">
 
     <!-- Barra Lateral de Navegación -->
     <?php require_once __DIR__ . '/includes/sidebar.php'; ?>
 
     <!-- Área de Trabajo Principal con Scroll Independiente -->
-    <div class="flex-1 flex flex-col min-w-0 overflow-y-auto">
+    <div class="flex-1 flex flex-col min-w-0 overflow-x-hidden lg:overflow-y-auto">
 
         <!-- Barra Superior de Diagnóstico y Estado en Vivo -->
         <?php require_once __DIR__ . '/includes/topbar.php'; ?>
 
         <!-- Contenido Específico del Tablero -->
-        <main class="p-6 space-y-6">
+        <main class="p-3 sm:p-6 space-y-4 sm:space-y-6">
 
             <!-- Franja de Control Superior: Título de Zona y Acciones de Telemetría -->
             <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
@@ -37,20 +37,20 @@ require_once __DIR__ . '/includes/header.php';
                         <i data-lucide="gauge" class="w-4 h-4 text-emerald-600"></i>
                         <span>Monitoreo en Tiempo Real • Invernadero Albahaca 01</span>
                     </h2>
-                    <div class="flex items-center gap-2 mt-1 text-xs text-slate-500 font-mono">
+                    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1 text-xs text-slate-500 font-mono">
                         <span class="inline-flex items-center gap-1.5 text-emerald-700 font-semibold">
                             <span class="w-2 h-2 rounded-full bg-emerald-500 beacon-active"></span>
                             <span id="telemetry-mode-badge">Modo Real</span>
                         </span>
-                        <span>|</span>
+                        <span class="hidden sm:inline">|</span>
                         <span>Última actualización: <strong id="last-update-text" class="text-slate-700">--</strong></span>
-                        <span>|</span>
+                        <span class="hidden sm:inline">|</span>
                         <span>Polling: <strong class="text-slate-700">5s</strong></span>
                     </div>
                 </div>
 
                 <!-- Botonera de Exportación y Refresco Operativo -->
-                <div class="flex items-center gap-3">
+                <div class="flex flex-wrap items-center gap-2 sm:gap-3">
                     <label class="flex items-center gap-2 text-xs font-semibold text-slate-600 cursor-pointer">
                         <input type="checkbox" id="auto-refresh-toggle" checked onchange="toggleAutoRefresh(this.checked)" class="rounded text-emerald-600 focus:ring-emerald-500 border-slate-300">
                         <span>Auto-refresco (5s)</span>

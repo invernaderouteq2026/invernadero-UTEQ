@@ -18,9 +18,9 @@ require_once __DIR__ . '/includes/header.php';
 <main class="min-h-screen flex flex-col justify-between bg-slate-900 text-slate-100">
 
     <!-- Barra Superior de Acceso Rápido -->
-    <header class="w-full px-8 py-4 border-b border-emerald-900/40 flex items-center justify-between bg-[#0a120e]">
-        <div class="flex items-center gap-3">
-            <div class="w-9 h-9 rounded-lg bg-emerald-600 flex items-center justify-center text-white shadow-lg shadow-emerald-600/30">
+    <header class="w-full px-4 sm:px-8 py-3 sm:py-4 border-b border-emerald-900/40 flex flex-wrap items-center justify-between gap-3 bg-[#0a120e]">
+        <div class="flex items-center gap-2.5 sm:gap-3">
+            <div class="w-9 h-9 rounded-lg bg-emerald-600 flex items-center justify-center text-white shadow-lg shadow-emerald-600/30 shrink-0">
                 <i data-lucide="sprout" class="w-5 h-5"></i>
             </div>
             <div>
@@ -29,22 +29,22 @@ require_once __DIR__ . '/includes/header.php';
             </div>
         </div>
 
-        <nav class="flex items-center gap-6 text-xs font-medium text-slate-300">
-            <a href="#login" onclick="switchAuthTab('login')" class="text-emerald-400 font-semibold hover:underline">Iniciar Sesión</a>
-            <a href="#register" onclick="switchAuthTab('register')" class="hover:text-emerald-400 transition-colors">Registro</a>
+        <nav class="flex items-center gap-3 sm:gap-6 text-xs font-medium text-slate-300">
+            <a href="#login" onclick="switchAuthTab('login')" class="hidden sm:inline text-emerald-400 font-semibold hover:underline">Iniciar Sesión</a>
+            <a href="#register" onclick="switchAuthTab('register')" class="hidden md:inline hover:text-emerald-400 transition-colors">Registro</a>
             <a href="conectividad.php" class="hover:text-emerald-400 transition-colors">Conectividad</a>
             <div id="login-top-status" class="flex items-center gap-1.5 bg-slate-900 px-2.5 py-1 rounded-full border border-slate-700 text-slate-300 text-[11px]">
-                <span id="login-top-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
-                <span id="login-top-text">Verificando API...</span>
+                <span id="login-top-dot" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
+                <span id="login-top-text" class="truncate max-w-[110px] sm:max-w-none">Verificando API...</span>
             </div>
-            <div class="w-7 h-7 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300">
+            <div class="hidden sm:flex w-7 h-7 rounded-full bg-slate-800 border border-slate-700 items-center justify-center text-slate-300">
                 <i data-lucide="user" class="w-4 h-4"></i>
             </div>
         </nav>
     </header>
 
-    <!-- Cuerpo Central: 2 Paneles (Información Agronómica + Formulario de Acceso) -->
-    <div class="flex-1 flex flex-col lg:flex-row max-w-7xl w-full mx-auto p-6 md:p-12 items-center justify-center gap-12">
+    <!-- Cuerpo Central: 2 Paneles (Formulario arriba en móvil, 2 columnas en escritorio) -->
+    <div class="flex-1 flex flex-col-reverse lg:flex-row max-w-7xl w-full mx-auto p-4 sm:p-6 md:p-12 items-center justify-center gap-8 lg:gap-12">
 
         <!-- Panel Izquierdo: Resumen Operativo -->
         <div class="w-full lg:w-1/2 space-y-8">
@@ -105,7 +105,7 @@ require_once __DIR__ . '/includes/header.php';
         </div>
 
         <!-- Panel Derecho: Formulario Interactivo de Login / Aviso de Registro -->
-        <div class="w-full lg:w-1/2 max-w-md bg-white text-slate-800 p-8 rounded-2xl shadow-2xl border border-slate-200">
+        <div class="w-full lg:w-1/2 max-w-md bg-white text-slate-800 p-5 sm:p-8 rounded-2xl shadow-2xl border border-slate-200">
 
             <!-- Selector de Pestañas -->
             <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-6">

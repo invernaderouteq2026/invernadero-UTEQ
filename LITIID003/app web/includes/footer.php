@@ -9,18 +9,61 @@
  */
 ?>
 
-<!-- Contenedor Flotante para Notificaciones del Sistema (Toasts) -->
-<div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+<!-- Contenedor Flotante para Notificaciones del Sistema (Toasts adaptables a móvil) -->
+<div id="toast-container" class="fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-5 sm:right-5 sm:max-w-sm z-50 flex flex-col gap-2 pointer-events-none"></div>
 
 <!-- Scripts Clave del Frontend -->
 <script src="assets/js/app.js"></script>
 <script>
-    // Inicialización inmediata de la iconografía de Lucide al cargar la estructura del DOM
+    /**
+     * Abre la barra lateral como cajón deslizante en dispositivos móviles (< lg).
+     */
+    function openMobileSidebar() {
+        const sidebar = document.getElementById('app-sidebar');
+        const backdrop = document.getElementById('mobile-sidebar-backdrop');
+        if (!sidebar) return;
+        sidebar.classList.remove('-translate-x-full');
+        sidebar.classList.add('translate-x-0');
+        if (backdrop) backdrop.classList.remove('hidden');
+        document.body.classList.add('overflow-hidden', 'lg:overflow-auto');
+    }
+
+    /**
+     * Cierra la barra lateral móvil y restaura el desplazamiento de la página.
+     */
+    function closeMobileSidebar() {
+        const sidebar = document.getElementById('app-sidebar');
+        const backdrop = document.getElementById('mobile-sidebar-backdrop');
+        if (!sidebar) return;
+        sidebar.classList.add('-translate-x-full');
+        sidebar.classList.remove('translate-x-0');
+        if (backdrop) backdrop.classList.add('hidden');
+        document.body.classList.remove('overflow-hidden', 'lg:overflow-auto');
+    }
+
+    /**
+     * Alterna la visibilidad de la barra lateral móvil.
+     */
+    function toggleMobileSidebar() {
+        const sidebar = document.getElementById('app-sidebar');
+        if (!sidebar) return;
+        if (sidebar.classList.contains('-translate-x-full')) {
+            openMobileSidebar();
+        } else {
+            closeMobileSidebar();
+        }
+    }
+
+    // Inicialización inmediata de la iconografía de Lucide y atajos de cierre móvil
     document.addEventListener('DOMContentLoaded', () => {
         // Convierte todos los tags <i data-lucide="..."> en SVGs vectoriales optimizados
         if (typeof lucide !== 'undefined') {
             lucide.createIcons();
         }
+        // Permitir cerrar el menú móvil con la tecla Escape
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeMobileSidebar();
+        });
     });
 
     /**

@@ -15,20 +15,20 @@ $pageTitle = 'Actividades del Cultivo y Bitácora Agronómica';
 require_once __DIR__ . '/includes/header.php';
 ?>
 
-<!-- Contenedor Maestro con Layout Dividido (Sidebar + Área de Contenido Principal) -->
-<div class="flex h-screen overflow-hidden bg-slate-50">
+<!-- Contenedor Maestro con Layout Dividido (Sidebar Drawer en móvil + Fijo en escritorio) -->
+<div class="flex min-h-screen lg:h-screen lg:overflow-hidden bg-slate-50">
 
     <!-- Barra Lateral de Navegación -->
     <?php require_once __DIR__ . '/includes/sidebar.php'; ?>
 
     <!-- Área de Trabajo Principal con Scroll Independiente -->
-    <div class="flex-1 flex flex-col min-w-0 overflow-y-auto">
+    <div class="flex-1 flex flex-col min-w-0 overflow-x-hidden lg:overflow-y-auto">
 
         <!-- Barra Superior de Diagnóstico y Estado en Vivo -->
         <?php require_once __DIR__ . '/includes/topbar.php'; ?>
 
         <!-- Contenido Específico del Módulo de Actividades -->
-        <main class="p-6 space-y-6">
+        <main class="p-3 sm:p-6 space-y-4 sm:space-y-6">
 
             <!-- Franja Superior de Cabecera y Acciones -->
             <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-4 rounded-xl border border-slate-200 shadow-xs">

@@ -39,21 +39,30 @@ function renderSidebarItem(string $href, string $icon, string $label, string $cu
 }
 ?>
 
-<!-- Contenedor Maestro de la Barra Lateral -->
-<aside class="w-64 bg-white border-r border-slate-200 flex flex-col justify-between shrink-0 h-screen sticky top-0 shadow-sm z-30">
+<!-- Backdrop oscuro para cerrar el menú lateral en dispositivos móviles -->
+<div id="mobile-sidebar-backdrop" onclick="closeMobileSidebar()" class="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] z-40 hidden lg:hidden transition-opacity" aria-hidden="true"></div>
+
+<!-- Contenedor Maestro de la Barra Lateral (Drawer en móvil, fijo en escritorio >= lg) -->
+<aside id="app-sidebar" class="fixed inset-y-0 left-0 z-50 w-64 max-w-[82vw] bg-white border-r border-slate-200 flex flex-col justify-between shrink-0 h-full lg:h-screen lg:sticky lg:top-0 shadow-xl lg:shadow-sm transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out overflow-y-auto">
     
     <!-- Sección Superior: Identidad Corporativa y Enlaces Principales -->
     <div>
         <!-- Cabecera de Marca: Invernadero AgroPulse -->
-        <div class="p-4 border-b border-slate-100 flex items-center gap-3">
-            <!-- Icono distintivo tipo nodo agrícola -->
-            <div class="w-9 h-9 rounded-lg bg-emerald-600 flex items-center justify-center text-white shadow-md shadow-emerald-500/20">
-                <i data-lucide="sprout" class="w-5 h-5"></i>
+        <div class="p-4 border-b border-slate-100 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <!-- Icono distintivo tipo nodo agrícola -->
+                <div class="w-9 h-9 rounded-lg bg-emerald-600 flex items-center justify-center text-white shadow-md shadow-emerald-500/20 shrink-0">
+                    <i data-lucide="sprout" class="w-5 h-5"></i>
+                </div>
+                <div class="min-w-0">
+                    <h1 class="text-sm font-bold text-slate-800 tracking-tight leading-none truncate">Invernadero</h1>
+                    <p class="text-[10px] font-mono tracking-wider text-emerald-600 font-semibold uppercase mt-0.5 truncate">AgroPulse IoT</p>
+                </div>
             </div>
-            <div>
-                <h1 class="text-sm font-bold text-slate-800 tracking-tight leading-none">Invernadero</h1>
-                <p class="text-[10px] font-mono tracking-wider text-emerald-600 font-semibold uppercase mt-0.5">AgroPulse IoT</p>
-            </div>
+            <!-- Botón de cierre visible únicamente en móvil/tablet -->
+            <button type="button" onclick="closeMobileSidebar()" aria-label="Cerrar menú" class="lg:hidden p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
         </div>
 
         <!-- Lista de Módulos Operacionales con Redirección Funcional -->

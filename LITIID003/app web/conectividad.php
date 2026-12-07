@@ -15,20 +15,20 @@ $pageTitle = 'Conectividad, Hardware y Gateway IoT';
 require_once __DIR__ . '/includes/header.php';
 ?>
 
-<!-- Contenedor Maestro con Layout Dividido (Sidebar + Área de Contenido Principal) -->
-<div class="flex h-screen overflow-hidden bg-slate-50">
+<!-- Contenedor Maestro con Layout Dividido (Sidebar Drawer en móvil + Fijo en escritorio) -->
+<div class="flex min-h-screen lg:h-screen lg:overflow-hidden bg-slate-50">
 
     <!-- Barra Lateral de Navegación -->
     <?php require_once __DIR__ . '/includes/sidebar.php'; ?>
 
     <!-- Área de Trabajo Principal con Scroll Independiente -->
-    <div class="flex-1 flex flex-col min-w-0 overflow-y-auto">
+    <div class="flex-1 flex flex-col min-w-0 overflow-x-hidden lg:overflow-y-auto">
 
         <!-- Barra Superior de Diagnóstico y Estado en Vivo -->
         <?php require_once __DIR__ . '/includes/topbar.php'; ?>
 
         <!-- Contenido Específico del Módulo de Hardware -->
-        <main class="p-6 space-y-6">
+        <main class="p-3 sm:p-6 space-y-4 sm:space-y-6">
 
             <!-- Franja Superior de Estado -->
             <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
@@ -62,7 +62,7 @@ require_once __DIR__ . '/includes/header.php';
             <!-- Selector de Modo de Operación del Bus -->
             <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
                         <i data-lucide="git-branch" class="w-4 h-4 text-emerald-600"></i>
                         <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Modo de Operación del Bus</h3>
                         <span id="conn-mode-badge" class="px-2 py-0.5 text-[10px] font-mono font-bold bg-emerald-100 text-emerald-800 rounded">
@@ -72,7 +72,7 @@ require_once __DIR__ . '/includes/header.php';
                     <p class="text-xs text-slate-500 mt-0.5">Modo Real consume el backend REST; Modo Demo activa simulación local en el navegador.</p>
                 </div>
 
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                     <button type="button" id="btn-mode-real" onclick="setBusMode('real')" class="px-3.5 py-2 text-xs font-semibold rounded-lg border flex items-center gap-1.5 transition-all bg-emerald-700 text-white border-emerald-700 shadow-xs">
                         <i data-lucide="radio" class="w-3.5 h-3.5"></i>
                         <span>Modo Real (API / MQTT)</span>
@@ -90,7 +90,7 @@ require_once __DIR__ . '/includes/header.php';
                 <!-- Parámetros del Servidor y Broker MQTT (2/3 de ancho) -->
                 <div class="lg:col-span-2 bg-white p-5 rounded-xl border border-slate-200 shadow-xs space-y-4">
                     <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                        <div class="flex items-center gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
                             <i data-lucide="server" class="w-4 h-4 text-emerald-600"></i>
                             <div>
                                 <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Servidor Central &amp; Broker MQTT</h3>
@@ -105,9 +105,9 @@ require_once __DIR__ . '/includes/header.php';
                     <!-- Input: URL Base de la API REST -->
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1" for="api-base-url">URL Base de la API REST</label>
-                        <div class="flex gap-2">
-                            <input type="text" id="api-base-url" placeholder="http://localhost:3000" class="flex-1 px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none bg-slate-50">
-                            <button type="button" onclick="testApiEndpoint()" class="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-lg shadow-sm flex items-center gap-1.5 transition-colors">
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <input type="text" id="api-base-url" placeholder="http://localhost:3000" class="flex-1 min-w-0 px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none bg-slate-50">
+                            <button type="button" onclick="testApiEndpoint()" class="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-lg shadow-sm flex items-center justify-center gap-1.5 transition-colors shrink-0">
                                 <i data-lucide="check" class="w-3.5 h-3.5"></i>
                                 <span>Guardar &amp; Probar</span>
                             </button>
@@ -202,7 +202,7 @@ require_once __DIR__ . '/includes/header.php';
             <div id="mqtt-terminal-card" class="bg-slate-950 text-slate-200 rounded-xl border border-slate-800 shadow-md p-5 space-y-3">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-3">
                     <div>
-                        <div class="flex items-center gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
                             <i data-lucide="terminal" class="w-4 h-4 text-emerald-400"></i>
                             <h3 class="text-xs font-bold text-white uppercase tracking-wider font-mono">Consola de Eventos y Telemetría</h3>
                         </div>
