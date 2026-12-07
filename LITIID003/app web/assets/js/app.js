@@ -121,7 +121,12 @@ async function hydrateTopbar() {
         try {
             const alerts = await api.request('/alertas');
             if (Array.isArray(alerts)) {
-                const unread = alerts.filter((a) => a && !a.read).length;
+                // Excluir alertas del sensor DS18B20 / SENS-TEMP-S01 del contador superior.
+                const unread = alerts.filter((a) => {
+                    if (!a || a.read) return false;
+                    const txt = [a.sensorId, a.title, a.body, a.footer].map((v) => String(v || '').toUpperCase()).join(' ');
+                    return !txt.includes('SENS-TEMP-S01') && !txt.includes('DS18B20');
+                }).length;
                 if (unread > 0) {
                     alertBadgeEl.textContent = String(unread > 99 ? '99+' : unread);
                     alertBadgeEl.classList.remove('hidden');

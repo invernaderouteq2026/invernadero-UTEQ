@@ -259,8 +259,17 @@ export const completeActivity = (id: string) =>
   );
 
 /* ── Notificaciones ── */
+/** Determina si una notificación corresponde al sensor oculto DS18B20 / SENS-TEMP-S01. */
+const isHiddenSoilTempAlert = (n: AppNotification): boolean => {
+  const txt = [n.sensorId, n.title, n.body, n.footer].map((v) => String(v ?? '').toUpperCase()).join(' ');
+  return txt.includes('SENS-TEMP-S01') || txt.includes('DS18B20');
+};
+
 export const getNotifications = () =>
-  demoOr<AppNotification[]>(mockNotifications, () => request('/alertas'));
+  demoOr<AppNotification[]>(mockNotifications, async () => {
+    const list = await request<AppNotification[]>('/alertas');
+    return Array.isArray(list) ? list.filter((n) => !isHiddenSoilTempAlert(n)) : [];
+  });
 
 /* ── Perfil ── */
 export const getGreenhouseInfo = () =>

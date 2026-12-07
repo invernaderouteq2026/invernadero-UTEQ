@@ -43,7 +43,12 @@ export async function fetchHome(): Promise<HomeData> {
         ? actuatorsRes.value
         : (actuatorsRes.value.actuators ?? [])
       : [];
-  const alerts = alertsRes.status === 'fulfilled' && Array.isArray(alertsRes.value) ? alertsRes.value : [];
+  const rawAlerts = alertsRes.status === 'fulfilled' && Array.isArray(alertsRes.value) ? alertsRes.value : [];
+  // Ocultar alertas del sensor DS18B20 / SENS-TEMP-S01 de los contadores de Inicio.
+  const alerts = rawAlerts.filter((a) => {
+    const txt = [a.sensorId, a.title, a.body, a.footer].map((v) => String(v ?? '').toUpperCase()).join(' ');
+    return !txt.includes('SENS-TEMP-S01') && !txt.includes('DS18B20');
+  });
   const red = networkRes.status === 'fulfilled' ? networkRes.value : undefined;
   const gh = greenhouseRes.status === 'fulfilled' ? greenhouseRes.value : undefined;
 

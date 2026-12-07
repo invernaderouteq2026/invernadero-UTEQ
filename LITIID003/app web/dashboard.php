@@ -527,14 +527,22 @@ require_once __DIR__ . '/includes/header.php';
         const aiMeta = document.getElementById('ai-latest-meta');
 
         try {
-            const alerts = await api.request('/alertas');
-            if (Array.isArray(alerts) && alerts.length > 0) {
+            const rawAlerts = await api.request('/alertas');
+            // Ocultar alertas del sensor de temperatura de suelo profundo (DS18B20 / SENS-TEMP-S01).
+            const alerts = Array.isArray(rawAlerts)
+                ? rawAlerts.filter((a) => {
+                    if (!a) return false;
+                    const txt = [a.sensorId, a.title, a.body, a.footer].map((v) => String(v || '').toUpperCase()).join(' ');
+                    return !txt.includes('SENS-TEMP-S01') && !txt.includes('DS18B20');
+                })
+                : [];
+            if (alerts.length > 0) {
                 const slice = alerts.slice(0, 4);
                 alertsList.innerHTML = slice.map((a) => {
                     const kind = String(a.kind || '').toLowerCase();
-                    const boxClass = kind === 'critical' || kind === 'error'
+                    const boxClass = kind === 'critical' || kind === 'critica' || kind === 'error'
                         ? 'p-3 rounded-lg bg-rose-50/70 border-l-4 border-rose-500 text-xs text-rose-900'
-                        : (kind === 'warning' || kind === 'warn'
+                        : (kind === 'warning' || kind === 'warn' || kind === 'advertencia'
                             ? 'p-3 rounded-lg bg-amber-50/70 border-l-4 border-amber-500 text-xs text-amber-900'
                             : 'p-3 rounded-lg bg-emerald-50/70 border-l-4 border-emerald-500 text-xs text-emerald-900');
 

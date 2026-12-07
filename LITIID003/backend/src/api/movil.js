@@ -175,11 +175,22 @@ export function rutasMovil({ datos, ahora, estadoMqtt = obtenerEstadoMqtt }) {
     const porSensor = new Map();
     for (const f of filas) porSensor.set(f.sensor_id, porSensor.has(f.sensor_id) ? mejor(porSensor.get(f.sensor_id), f) : f);
     const t = ahora();
+    // Excluir alertas del sensor de temperatura de suelo profundo (DS18B20 / SENS-TEMP-S01) no utilizado.
+    const esSueloProfundo = (a) => {
+      const s = porSensor.get(a.sensor_id);
+      const cod = String(s?.codigo ?? '').toUpperCase();
+      const est = String(a?.estado ?? '').toUpperCase();
+      const nom = String(s?.sensor ?? a?.sensor ?? '').toUpperCase();
+      return cod === 'SENS-TEMP-S01' || est.includes('DS18B20') || nom.includes('DS18B20');
+    };
     const de = (a, resuelta) => {
       const s = porSensor.get(a.sensor_id);
       return notificacionAlerta({ sensor: s?.sensor, ...a }, { codigoSensor: s?.codigo, resuelta }, t);
     };
-    res.json([...abiertas.map((a) => de(a, false)), ...resueltas.map((a) => de(a, true))]);
+    res.json([
+      ...abiertas.filter((a) => !esSueloProfundo(a)).map((a) => de(a, false)),
+      ...resueltas.filter((a) => !esSueloProfundo(a)).map((a) => de(a, true)),
+    ]);
   });
 
   r.get('/actividades', async (req, res) => {

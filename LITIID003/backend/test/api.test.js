@@ -64,7 +64,10 @@ const datos = {
   detenerTodo: registrar('detenerTodo'),
   calibrar: async (ctx, codigo, c) => (llamadas.push(['calibrar', codigo, c]), codigo === 'NOPE' ? Promise.reject(new ErrorApi(404, 'x')) : { ok: true }),
   alertas: async () => ({
-    abiertas: [{ id: 1, sensor: 'DHT22', sensor_id: 6, estado: 'ALTO', categoria: 'ALERTA', mensaje: 'Humedad alta', accion_sugerida: 'Ventilar', abierta_en: hace(900), ultima_vez_en: hace(60), ocurrencias: 3, reconocida: false }],
+    abiertas: [
+      { id: 1, sensor: 'DHT22', sensor_id: 6, estado: 'ALTO', categoria: 'ALERTA', mensaje: 'Humedad alta', accion_sugerida: 'Ventilar', abierta_en: hace(900), ultima_vez_en: hace(60), ocurrencias: 3, reconocida: false },
+      { id: 3, sensor: 'Suelo profundo (DS18B20)', sensor_id: 4, estado: 'ERROR_DS18B20_DESCONECTADO', categoria: 'ERROR_HW', mensaje: 'DS18B20 devuelve -127 °C', accion_sugerida: 'Revisar GPIO 5', abierta_en: hace(300), ultima_vez_en: hace(6), ocurrencias: 5, reconocida: false },
+    ],
     resueltas: [{ id: 2, sensor_id: 8, estado: 'ERROR', categoria: 'ERROR_HW', mensaje: 'Sensor sin señal', abierta_en: hace(7200), ultima_vez_en: hace(6000), ocurrencias: 1, resuelta_en: hace(3600), reconocida_en: null }],
   }),
   actividades: async () => [{ id: 1, tipo: 'RIEGO', cantero: 'c1', programada_en: hace(3600), responsable: { initials: 'CM', name: 'Carlos M.', role: 'Estudiante' }, descripcion: 'Regar el cantero uno', observaciones: null, estado: 'EN_PROCESO', fotos: [] }],

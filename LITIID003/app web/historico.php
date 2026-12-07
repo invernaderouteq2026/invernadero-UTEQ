@@ -235,15 +235,21 @@ require_once __DIR__ . '/includes/header.php';
         const tbody = document.getElementById('audit-tbody');
         if (!tbody) return;
 
+        // Excluir eventos del sensor DS18B20 / SENS-TEMP-S01 de la tabla de bitácora.
+        const visibleRows = (rows || []).filter((r) => {
+            const txt = [r.device, r.parameter_value, r.state].map((v) => String(v || '').toUpperCase()).join(' ');
+            return !txt.includes('SENS-TEMP-S01') && !txt.includes('DS18B20');
+        });
+
         const searchQuery = (document.getElementById('audit-search-input').value || '').trim().toLowerCase();
         const filtered = searchQuery
-            ? rows.filter((r) => {
+            ? visibleRows.filter((r) => {
                 const text = [r.timestamp, r.device, r.event_type, r.parameter_value, r.trigger, r.state]
                     .map((v) => String(v || '').toLowerCase())
                     .join(' ');
                 return text.includes(searchQuery);
             })
-            : rows;
+            : visibleRows;
 
         if (filtered.length === 0) {
             tbody.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-slate-500">No se encontraron eventos para los filtros seleccionados.</td></tr>';
