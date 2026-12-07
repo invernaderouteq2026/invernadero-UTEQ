@@ -7,8 +7,8 @@ import type { NetworkStatus } from '../types/network';
 /* ───────────────────────── Actuadores ───────────────────────── */
 
 export const mockActuators: ActuatorsOverview = {
-  linked: 3,
-  totalPower: '2.1 kW',
+  linked: 1,
+  totalPower: 'N/D',
   actuators: [
     {
       kind: 'pump',
@@ -22,35 +22,10 @@ export const mockActuators: ActuatorsOverview = {
       remaining: '03:42',
       rule: { icon: 'water-check-outline', text: 'Auto-disparo si humedad < 45%', value: 'Actual: 38%' },
     },
-    {
-      kind: 'light',
-      id: 'lamps',
-      name: 'Lámparas Espectro Completo',
-      icon: 'lightbulb-outline',
-      iconBg: 'lime',
-      on: true,
-      statusText: '75% Potencia • 280W',
-      toggleIcon: 'white-balance-sunny',
-      pwm: 75,
-      rule: { icon: 'clock-outline', text: 'Auto: 06:00 a 18:00 (Fotoperiodo vegetativo)' },
-    },
-    {
-      kind: 'fan',
-      id: 'fan',
-      name: 'Extractor Central & Persianas',
-      icon: 'weather-windy',
-      iconBg: 'dark',
-      on: true,
-      statusText: 'Velocidad actual: Alta • 1,200 RPM',
-      toggleIcon: 'fan',
-      level: 'high',
-      tempBadge: '27.8°C',
-      rule: { icon: 'shield-check-outline', text: 'Modo automático térmico activado', value: 'Límite: 26°C' },
-    },
   ],
   insight: {
-    title: 'Optimización Solar Diurna',
-    text: 'El algoritmo redujo el ciclo de bombeo un 12% por nubosidad prevista.',
+    title: 'Optimización de Riego',
+    text: 'El algoritmo ajustó el ciclo de bombeo según la humedad del sustrato.',
   },
 };
 

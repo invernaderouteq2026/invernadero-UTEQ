@@ -18,11 +18,9 @@ const AgroPulseState = {
         humAir: null,
         humSoil: null,
         lux: null,
-        tempSubstrate: null,
+        tankLevel: null,
         vpd: null,
-        dewPoint: null,
-        ec: null,
-        co2: null
+        dewPoint: null
     },
     actuators: {
         bomba_riego: { active: false, statusText: 'En espera', remaining: null }
@@ -457,7 +455,9 @@ function renderHistoryChart(canvasId, payload) {
     const colorMap = {
         temperatura: '#0284c7',
         humedad: '#059669',
-        luz: '#d97706'
+        suelo: '#d97706',
+        luz: '#eab308',
+        tanque: '#0284c7'
     };
     const strokeColor = colorMap[data.variable] || '#059669';
 

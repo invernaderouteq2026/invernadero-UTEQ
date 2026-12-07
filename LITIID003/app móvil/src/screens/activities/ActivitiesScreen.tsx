@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import {
   Badge,
@@ -16,7 +16,7 @@ import { ActivityCard, SelectField } from '../../components/activities';
 import { TabScreenLayout } from '../../components/layout/ScreenLayout';
 import { useAsync } from '../../hooks/useAsync';
 import { useResponsive } from '../../hooks/useResponsive';
-import { getActivities } from '../../services/api';
+import { completeActivity, getActivities } from '../../services/api';
 import { colors, spacing, typography } from '../../theme';
 import type { TabScreenProps } from '../../navigation/types';
 import type { ActivityStatus } from '../../types/activities';
@@ -24,10 +24,10 @@ import type { ActivityStatus } from '../../types/activities';
 type Filter = 'todas' | ActivityStatus;
 
 const CROPS = [
-  { id: 'all', label: 'Cultivo: Todas las aromáticas (Albahaca, Romero, Menta)' },
-  { id: 'ALBAHACA', label: 'Albahaca' },
-  { id: 'ROMERO', label: 'Romero y Tomillo' },
-  { id: 'MENTA', label: 'Menta Piperita' },
+  { id: 'all', label: 'Zonas: Todas (Albahaca Zonas 1–3)' },
+  { id: '1', label: 'Cantero / Zona 1 (Albahaca)' },
+  { id: '2', label: 'Cantero / Zona 2 (Albahaca)' },
+  { id: '3', label: 'Cantero / Zona 3 (Albahaca)' },
 ];
 
 export function ActivitiesScreen({ navigation }: TabScreenProps<'Actividades'>) {
@@ -57,10 +57,23 @@ export function ActivitiesScreen({ navigation }: TabScreenProps<'Actividades'>) 
     );
   }, [items, query, crop, filter]);
 
-  const complete = (id: string) =>
+  /**
+   * Marca una actividad como completada con actualización optimista y persistencia
+   * real vía PATCH /actividades/:id; revierte si falla la red o el servidor.
+   */
+  const complete = async (id: string) => {
+    const previous = data;
     setData((d) =>
       d ? { ...d, items: d.items.map((a) => (a.id === id ? { ...a, status: 'completada' } : a)) } : d,
     );
+    try {
+      await completeActivity(id);
+      await refresh();
+    } catch (e) {
+      setData(previous);
+      Alert.alert('Error', e instanceof Error ? e.message : 'No se pudo marcar la actividad como completada.');
+    }
+  };
 
   return (
     <TabScreenLayout refreshing={refreshing} onRefresh={refresh}>

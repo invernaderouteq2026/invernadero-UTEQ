@@ -30,7 +30,9 @@ export function SensorsScreen({ navigation }: TabScreenProps<'Sensores'>) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<SensorFilter>('todos');
 
-  const sensors = data ?? [];
+  // Ocultar en el frontend el sensor de temperatura del suelo (SENS-TEMP-S01),
+  // manteniendo visibles todos los sensores de humedad del suelo (SENS-SOIL-*).
+  const sensors = useMemo(() => (data ?? []).filter((s) => s.id !== 'SENS-TEMP-S01'), [data]);
   const counts = {
     todos: sensors.length,
     enLinea: sensors.filter((s) => s.online).length,

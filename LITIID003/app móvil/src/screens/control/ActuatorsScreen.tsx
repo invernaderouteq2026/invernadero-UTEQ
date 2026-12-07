@@ -87,7 +87,9 @@ export function ActuatorsScreen() {
     }
   };
 
-  const activeCount = data?.actuators.filter((a) => a.on).length ?? 0;
+  // Excluir en frontend los actuadores no instalados (iluminación LED y extractores).
+  const visibleActuators = (data?.actuators ?? []).filter((a) => a.kind !== 'light' && a.kind !== 'fan');
+  const activeCount = visibleActuators.filter((a) => a.on).length;
 
   return (
     <TabScreenLayout refreshing={refreshing} onRefresh={refresh}>
@@ -99,7 +101,7 @@ export function ActuatorsScreen() {
           <View style={styles.subRow}>
             <View style={styles.dot} />
             <Text style={[typography.bodySm, { color: colors.textMuted, flex: 1 }]}>
-              {data?.linked ?? '–'} dispositivos vinculados • {activeCount} activos • Control en tiempo real
+              {data ? visibleActuators.length : '–'} dispositivos vinculados • {activeCount} activos • Control en tiempo real
             </Text>
           </View>
         </View>
@@ -112,7 +114,7 @@ export function ActuatorsScreen() {
         <ErrorState onRetry={refresh} />
       ) : (
         <>
-          {data.actuators.map((a) => (
+          {visibleActuators.map((a) => (
             <ActuatorCard
               key={a.id}
               actuator={a}

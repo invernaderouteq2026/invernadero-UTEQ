@@ -47,14 +47,26 @@ export async function fetchHome(): Promise<HomeData> {
   const red = networkRes.status === 'fulfilled' ? networkRes.value : undefined;
   const gh = greenhouseRes.status === 'fulfilled' ? greenhouseRes.value : undefined;
 
-  const subSensor = devices.find((s) => s.id === 'SENS-TEMP-S01');
-  const rawSub = subSensor?.value;
-  const hasValidSub = rawSub != null && String(rawSub).trim() !== '' && String(rawSub).trim() !== '--';
+  // Excluir temperatura del suelo (SENS-TEMP-S01) de los contadores visibles en Inicio.
+  const visibleDevices = devices.filter((s) => s.id !== 'SENS-TEMP-S01');
+  const tankSensor = visibleDevices.find((s) => s.id === 'SENS-TANK-01');
+  const rawTank = tankSensor?.value;
+  const hasValidTank = rawTank != null && String(rawTank).trim() !== '' && String(rawTank).trim() !== '--';
+  const tankNumeric = hasValidTank ? Number(String(rawTank).replace(/,/g, '')) : NaN;
+  const tankStatus =
+    tankSensor?.status ??
+    (!Number.isNaN(tankNumeric)
+      ? tankNumeric <= 15
+        ? 'critical'
+        : tankNumeric <= 30
+          ? 'warning'
+          : 'normal'
+      : mockHome.tank.status);
 
-  const sensorsTotal = devicesRes.status === 'fulfilled' ? devices.length : 0;
-  const sensorsOnline = devicesRes.status === 'fulfilled' ? devices.filter((s) => s.online).length : 0;
+  const sensorsTotal = devicesRes.status === 'fulfilled' ? visibleDevices.length : 0;
+  const sensorsOnline = devicesRes.status === 'fulfilled' ? visibleDevices.filter((s) => s.online).length : 0;
   const unreadCount = alerts.filter((a) => !a.read).length;
-  const deviceAlertCount = devices.filter((s) => s.status !== 'normal').length;
+  const deviceAlertCount = visibleDevices.filter((s) => s.status !== 'normal').length;
   const preventiveAlerts = alertsRes.status === 'fulfilled' ? unreadCount : deviceAlertCount;
 
   const bomba = actuatorList.find((a) => a.id === 'bomba_riego' || a.kind === 'pump');
@@ -85,11 +97,11 @@ export async function fetchHome(): Promise<HomeData> {
         value: raw == null ? '--' : String(raw),
       };
     }),
-    substrate: {
-      ...mockHome.substrate,
-      value: hasValidSub ? String(rawSub) : '--',
-      unit: subSensor?.unit || mockHome.substrate.unit,
-      status: subSensor?.status ?? mockHome.substrate.status,
+    tank: {
+      ...mockHome.tank,
+      value: hasValidTank ? String(rawTank) : '--',
+      unit: tankSensor?.unit || mockHome.tank.unit,
+      status: tankStatus,
     },
     manualIrrigation: {
       ...mockHome.manualIrrigation,

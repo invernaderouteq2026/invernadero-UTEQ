@@ -1,16 +1,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Card, SegmentedControl } from '../common';
+import { Card, FilterChips, SegmentedControl } from '../common';
 import { LineChart } from './LineChart';
 import { colors, ms, radius, spacing, typography } from '../../theme';
 import { fetchSeries } from '../../services/homeService';
 import type { ChartRange, ChartSeries, ChartVariable } from '../../types/home';
 
 const VARIABLES: { value: ChartVariable; label: string }[] = [
-  { value: 'temperatura', label: 'Temperatura' },
-  { value: 'humedad', label: 'Humedad' },
-  { value: 'luz', label: 'Radiación Luz' },
+  { value: 'temperatura', label: 'Temp. Aire' },
+  { value: 'humedad', label: 'Hum. Aire' },
+  { value: 'suelo', label: 'Hum. Suelo' },
+  { value: 'luz', label: 'Luz' },
+  { value: 'tanque', label: 'Tanque' },
 ];
 
 const RANGES: { value: ChartRange; label: string }[] = [
@@ -21,9 +23,11 @@ const RANGES: { value: ChartRange; label: string }[] = [
 ];
 
 const SUBTITLE: Record<ChartVariable, string> = {
-  temperatura: 'Dinámica térmica de las últimas horas',
-  humedad: 'Humedad relativa de las últimas horas',
-  luz: 'Radiación lumínica de las últimas horas',
+  temperatura: 'Dinámica térmica del aire (DHT22)',
+  humedad: 'Humedad relativa del aire (DHT22)',
+  suelo: 'Humedad promedio del sustrato (Zonas 1–3)',
+  luz: 'Radiación lumínica (BH1750)',
+  tanque: 'Nivel de agua del tanque (HC-SR04)',
 };
 
 interface Props {
@@ -72,7 +76,9 @@ export function EnvironmentChartCard({ onConfigureThresholds }: Props) {
         )}
       </View>
 
-      <SegmentedControl options={VARIABLES} value={variable} onChange={setVariable} style={styles.tabs} />
+      <View style={styles.tabs}>
+        <FilterChips options={VARIABLES} value={variable} onChange={setVariable} />
+      </View>
 
       <View style={styles.rangeRow}>
         <Text style={[typography.caption, { color: colors.textMuted }]}>Rango de análisis:</Text>

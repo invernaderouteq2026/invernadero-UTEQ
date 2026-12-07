@@ -28,7 +28,7 @@ export interface ChartPoint {
   value: number;
 }
 
-export type ChartVariable = 'temperatura' | 'humedad' | 'luz';
+export type ChartVariable = 'temperatura' | 'humedad' | 'suelo' | 'luz' | 'tanque';
 export type ChartRange = '1h' | '6h' | '24h' | '7d';
 
 export interface ChartSeries {
@@ -57,7 +57,7 @@ export interface HomeData {
   status: GreenhouseStatus;
   zoneLabel: string;
   metrics: MetricReading[];
-  substrate: {
+  tank: {
     label: string;
     sensor: string;
     value: string;

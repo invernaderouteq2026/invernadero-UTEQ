@@ -399,12 +399,24 @@ require_once __DIR__ . '/includes/header.php';
         }
     }
 
+    /**
+     * Carga el inventario de sensores desde GET /dispositivos y excluye de la
+     * vista frontend el sensor de temperatura del suelo (SENS-TEMP-S01),
+     * manteniendo intactos los sensores de humedad del suelo (SENS-SOIL-*).
+     *
+     * @returns {Promise<void>}
+     */
     async function loadSensorsInventory() {
         const api = window.AgroPulseAPI;
         const tbody = document.getElementById('sensors-tbody');
+        // Códigos excluidos explícitamente de la presentación en frontend.
+        const HIDDEN_SENSOR_IDS = new Set(['SENS-TEMP-S01']);
         try {
             const data = await api.request('/dispositivos');
-            devicesInventory = Array.isArray(data) ? data : [];
+            // Filtrar el sensor de temperatura del suelo sin alterar el backend.
+            devicesInventory = Array.isArray(data)
+                ? data.filter((d) => d && !HIDDEN_SENSOR_IDS.has(String(d.id || '')))
+                : [];
             renderSensors(devicesInventory);
         } catch (err) {
             if (tbody) {

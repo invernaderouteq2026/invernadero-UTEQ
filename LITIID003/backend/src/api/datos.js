@@ -148,6 +148,10 @@ export function crearDatos() {
 
     crearActividad: (ctx, fila) => q(ctx, (c) => c.from('actividad').insert(fila)),
 
+    /** Actualiza el estado de una actividad existente (PENDIENTE | EN_PROCESO | COMPLETADA). */
+    actualizarActividad: (ctx, id, estado) =>
+      q(ctx, (c) => c.from('actividad').update({ estado }).eq('id', id).select('id').maybeSingle()),
+
     async bitacora(ctx, filtros) {
       const r = await q(ctx, (c) => filtrosBitacora(c.from('v_bitacora').select('*', { count: 'exact' }), filtros), true);
       return { filas: r.data, total: r.count ?? r.data.length };

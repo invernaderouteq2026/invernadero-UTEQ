@@ -154,22 +154,23 @@ require_once __DIR__ . '/includes/header.php';
                     </div>
                 </div>
 
-                <!-- 5. TEMPERATURA DEL SUSTRATO (RADICULAR) -->
+                <!-- 5. NIVEL DEL TANQUE DE AGUA (ULTRASÓNICO HC-SR04) -->
                 <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
                     <div class="flex items-center justify-between text-slate-500 text-xs">
                         <span class="font-bold uppercase tracking-wider text-[11px] flex items-center gap-1">
-                            <i data-lucide="layers" class="w-3.5 h-3.5 text-teal-600"></i>
-                            Temp. Sustrato
+                            <i data-lucide="waves" class="w-3.5 h-3.5 text-sky-600"></i>
+                            Nivel Tanque
                         </span>
-                        <span id="badge-temp-sub" class="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-700">--</span>
+                        <span id="badge-tank-level" class="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-700">--</span>
                     </div>
                     <div class="my-3">
-                        <span id="metric-temp-sub" class="text-3xl font-extrabold text-slate-800 font-mono tracking-tight">--</span>
-                        <span class="text-sm font-semibold text-slate-500 font-mono">°C</span>
+                        <span id="metric-tank-level" class="text-3xl font-extrabold text-slate-800 font-mono tracking-tight">--</span>
+                        <span class="text-sm font-semibold text-slate-500 font-mono">%</span>
                     </div>
                     <div class="space-y-1 text-[11px] border-t border-slate-100 pt-2 text-slate-500 font-mono">
                         <div class="flex justify-between">
-                            <span>Sensor: SENS-TEMP-S01</span>
+                            <span>Sensor: SENS-TANK-01</span>
+                            <span class="text-[10px] text-slate-400">Mín. 15%</span>
                         </div>
                     </div>
                 </div>
@@ -191,11 +192,13 @@ require_once __DIR__ . '/includes/header.php';
                             </div>
 
                             <div class="flex flex-wrap items-center gap-2">
-                                <!-- Selector de Variable -->
-                                <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-lg text-xs font-semibold" id="chart-var-buttons">
-                                    <button type="button" data-var="temperatura" onclick="selectChartVariable('temperatura', this)" class="px-2.5 py-1 rounded bg-white text-emerald-800 shadow-xs">Temp</button>
-                                    <button type="button" data-var="humedad" onclick="selectChartVariable('humedad', this)" class="px-2.5 py-1 rounded text-slate-600 hover:text-slate-900">Humedad</button>
+                                <!-- Selector de Variable (5 variables físicas activas) -->
+                                <div class="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-lg text-xs font-semibold" id="chart-var-buttons">
+                                    <button type="button" data-var="temperatura" onclick="selectChartVariable('temperatura', this)" class="px-2.5 py-1 rounded bg-white text-emerald-800 shadow-xs">Temp. Aire</button>
+                                    <button type="button" data-var="humedad" onclick="selectChartVariable('humedad', this)" class="px-2.5 py-1 rounded text-slate-600 hover:text-slate-900">Hum. Aire</button>
+                                    <button type="button" data-var="suelo" onclick="selectChartVariable('suelo', this)" class="px-2.5 py-1 rounded text-slate-600 hover:text-slate-900">Hum. Suelo</button>
                                     <button type="button" data-var="luz" onclick="selectChartVariable('luz', this)" class="px-2.5 py-1 rounded text-slate-600 hover:text-slate-900">Luz</button>
+                                    <button type="button" data-var="tanque" onclick="selectChartVariable('tanque', this)" class="px-2.5 py-1 rounded text-slate-600 hover:text-slate-900">Tanque</button>
                                 </div>
 
                                 <!-- Selectores de Ventana Temporal -->
@@ -226,8 +229,8 @@ require_once __DIR__ . '/includes/header.php';
                         </div>
                     </div>
 
-                    <!-- Fila de Cálculos Agronómicos Derivados (VPD, Rocío, EC, CO2) -->
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                    <!-- Fila de Cálculos Agronómicos Derivados (VPD y Punto de Rocío) -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 
                         <!-- Déficit de Presión de Vapor (VPD) -->
                         <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
@@ -247,26 +250,6 @@ require_once __DIR__ . '/includes/header.php';
                                 <span class="text-xs text-slate-500 font-mono">°C</span>
                             </div>
                             <span id="calc-dew-note" class="text-[11px] text-slate-500 block">Condensación foliar</span>
-                        </div>
-
-                        <!-- Conductividad Eléctrica (EC) -->
-                        <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
-                            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Conductividad Eléc. (EC)</span>
-                            <div class="my-1.5">
-                                <span id="calc-ec" class="text-xl font-extrabold text-slate-800 font-mono">--</span>
-                                <span class="text-xs text-slate-500 font-mono">mS/cm</span>
-                            </div>
-                            <span id="calc-ec-note" class="text-[11px] text-amber-600 font-medium block">Sin sensor físico</span>
-                        </div>
-
-                        <!-- CO2 Fotosintético -->
-                        <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs">
-                            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">CO₂ Fotosintético</span>
-                            <div class="my-1.5">
-                                <span id="calc-co2" class="text-xl font-extrabold text-slate-800 font-mono">--</span>
-                                <span class="text-xs text-slate-500 font-mono">ppm</span>
-                            </div>
-                            <span id="calc-co2-note" class="text-[11px] text-amber-600 font-medium block">Sin sensor físico</span>
                         </div>
 
                     </div>
@@ -312,31 +295,6 @@ require_once __DIR__ . '/includes/header.php';
                             <button id="quick-valve-btn" type="button" onclick="toggleQuickValve()" class="px-3 py-1.5 text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg transition-colors shrink-0">
                                 Activar 5m
                             </button>
-                        </div>
-
-                        <!-- Controles sin hardware físico instalado -->
-                        <div class="p-3 bg-slate-50/70 rounded-lg border border-dashed border-slate-200 flex items-center justify-between opacity-75">
-                            <div>
-                                <p class="text-xs font-bold text-slate-700">Extractores Techo</p>
-                                <p class="text-[10px] text-slate-500">No instalado en hardware</p>
-                            </div>
-                            <span class="px-2 py-0.5 text-[10px] font-mono bg-slate-200 text-slate-600 rounded">N/D</span>
-                        </div>
-
-                        <div class="p-3 bg-slate-50/70 rounded-lg border border-dashed border-slate-200 flex items-center justify-between opacity-75">
-                            <div>
-                                <p class="text-xs font-bold text-slate-700">Nebulizador Humedad</p>
-                                <p class="text-[10px] text-slate-500">No instalado en hardware</p>
-                            </div>
-                            <span class="px-2 py-0.5 text-[10px] font-mono bg-slate-200 text-slate-600 rounded">N/D</span>
-                        </div>
-
-                        <div class="p-3 bg-slate-50/70 rounded-lg border border-dashed border-slate-200 flex items-center justify-between opacity-75">
-                            <div>
-                                <p class="text-xs font-bold text-slate-700">Cortina de Sombreo</p>
-                                <p class="text-[10px] text-slate-500">No instalado en hardware</p>
-                            </div>
-                            <span class="px-2 py-0.5 text-[10px] font-mono bg-slate-200 text-slate-600 rounded">N/D</span>
                         </div>
 
                         <a href="actuadores.php" class="block text-center text-xs font-semibold text-emerald-700 hover:text-emerald-800 hover:underline pt-1">
@@ -407,7 +365,9 @@ require_once __DIR__ . '/includes/header.php';
             return;
         }
         el.textContent = label;
-        if (tone === 'warn') {
+        if (tone === 'danger') {
+            el.className = 'px-2 py-0.5 rounded text-[10px] font-semibold bg-rose-100 text-rose-800';
+        } else if (tone === 'warn') {
             el.className = 'px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800';
         } else if (tone === 'ok') {
             el.className = 'px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-100 text-emerald-800';
@@ -424,7 +384,7 @@ require_once __DIR__ . '/includes/header.php';
         document.getElementById('metric-hum-air').textContent = api.fmt(d.hum_air_pct, 1);
         document.getElementById('metric-hum-soil').textContent = api.fmt(d.hum_soil_pct, 1);
         document.getElementById('metric-lux').textContent = formatLuxDisplay(d.radiation_lux);
-        document.getElementById('metric-temp-sub').textContent = api.fmt(d.temp_substrate_c, 1);
+        document.getElementById('metric-tank-level').textContent = api.fmt(d.tank_level_pct, 1);
 
         setBadgeState('badge-temp-air', d.temp_air_c != null, 'Activo', 'ok');
         setBadgeState('badge-hum-air', d.hum_air_pct != null, 'Activo', 'ok');
@@ -435,7 +395,16 @@ require_once __DIR__ . '/includes/header.php';
             d.hum_soil_pct != null && Number(d.hum_soil_pct) < 60 ? 'warn' : 'ok'
         );
         setBadgeState('badge-lux', d.radiation_lux != null, 'Activo', 'ok');
-        setBadgeState('badge-temp-sub', d.temp_substrate_c != null, 'Activo', 'ok');
+
+        // Umbrales del tanque (HC-SR04): <= 15% crítico (bloqueo de bomba), <= 30% bajo, > 30% seguro.
+        const tankNum = d.tank_level_pct != null ? Number(d.tank_level_pct) : null;
+        const hasTank = tankNum !== null && !Number.isNaN(tankNum);
+        setBadgeState(
+            'badge-tank-level',
+            hasTank,
+            !hasTank ? '--' : (tankNum <= 15 ? 'Crítico' : (tankNum <= 30 ? 'Nivel Bajo' : 'Seguro')),
+            !hasTank ? '' : (tankNum <= 15 ? 'danger' : (tankNum <= 30 ? 'warn' : 'ok'))
+        );
 
         let vpdText = '--';
         if (d.vpd_kpa !== null && d.vpd_kpa !== undefined) {
@@ -453,26 +422,6 @@ require_once __DIR__ . '/includes/header.php';
         }
         document.getElementById('calc-dew').textContent = dewText;
 
-        const ecEl = document.getElementById('calc-ec');
-        const ecNoteEl = document.getElementById('calc-ec-note');
-        if (d.ec_ms_cm === null || d.ec_ms_cm === undefined) {
-            ecEl.textContent = '--';
-            ecNoteEl.textContent = 'Sin sensor físico';
-        } else {
-            ecEl.textContent = api.fmt(d.ec_ms_cm, 2);
-            ecNoteEl.textContent = 'Lectura activa';
-        }
-
-        const co2El = document.getElementById('calc-co2');
-        const co2NoteEl = document.getElementById('calc-co2-note');
-        if (d.co2_ppm === null || d.co2_ppm === undefined) {
-            co2El.textContent = '--';
-            co2NoteEl.textContent = 'Sin sensor físico';
-        } else {
-            co2El.textContent = api.fmt(d.co2_ppm, 0);
-            co2NoteEl.textContent = 'Lectura activa';
-        }
-
         const tsLabel = payload && payload.timestamp ? formatTimeLabel(payload.timestamp) : formatTimeLabel(new Date().toISOString());
         document.getElementById('last-update-text').textContent = tsLabel;
     }
@@ -484,37 +433,47 @@ require_once __DIR__ . '/includes/header.php';
         const legendDotEl = document.getElementById('chart-legend-dot');
         const comfortEl = document.getElementById('chart-comfort-range');
 
-        if (api.getMode() === 'demo') {
-            const demoPayload = {
-                variable: currentChartVariable,
-                unit: currentChartVariable === 'temperatura' ? '°C' : (currentChartVariable === 'humedad' ? '%' : 'lux'),
-                comfortMin: currentChartVariable === 'temperatura' ? 20 : (currentChartVariable === 'humedad' ? 50 : 10000),
-                comfortMax: currentChartVariable === 'temperatura' ? 28 : (currentChartVariable === 'humedad' ? 80 : 35000),
-                xLabels: ['10:00', '10:30', '11:00', '11:30', '12:00', '12:30'],
-                points: [
-                    { label: '10:00', value: currentChartVariable === 'temperatura' ? 23.1 : (currentChartVariable === 'humedad' ? 64 : 15200) },
-                    { label: '10:30', value: currentChartVariable === 'temperatura' ? 23.8 : (currentChartVariable === 'humedad' ? 62 : 16800) },
-                    { label: '11:00', value: currentChartVariable === 'temperatura' ? 24.2 : (currentChartVariable === 'humedad' ? 61 : 18500) },
-                    { label: '11:30', value: currentChartVariable === 'temperatura' ? 24.5 : (currentChartVariable === 'humedad' ? 60 : 19100) },
-                    { label: '12:00', value: currentChartVariable === 'temperatura' ? 24.1 : (currentChartVariable === 'humedad' ? 62 : 18400) },
-                    { label: '12:30', value: currentChartVariable === 'temperatura' ? 24.0 : (currentChartVariable === 'humedad' ? 63 : 17900) }
-                ],
-                sensorName: 'Simulación Demo'
-            };
-            renderHistoryChart('telemetryHistoryChart', demoPayload);
-            return;
-        }
-
         const labelNames = {
-            temperatura: 'Temperatura',
-            humedad: 'Humedad',
-            luz: 'Radiación Lumínica'
+            temperatura: 'Temperatura Aire',
+            humedad: 'Humedad Aire',
+            suelo: 'Humedad Suelo',
+            luz: 'Radiación Lumínica',
+            tanque: 'Nivel del Tanque'
         };
         const dotColors = {
             temperatura: 'w-3 h-3 rounded-full bg-cyan-600',
             humedad: 'w-3 h-3 rounded-full bg-emerald-600',
-            luz: 'w-3 h-3 rounded-full bg-amber-500'
+            suelo: 'w-3 h-3 rounded-full bg-amber-600',
+            luz: 'w-3 h-3 rounded-full bg-yellow-500',
+            tanque: 'w-3 h-3 rounded-full bg-sky-600'
         };
+
+        if (api.getMode() === 'demo') {
+            const demoConfig = {
+                temperatura: { unit: '°C', min: 18, max: 25, vals: [23.1, 23.8, 24.2, 24.5, 24.1, 24.0] },
+                humedad: { unit: '%', min: 50, max: 70, vals: [64, 62, 61, 60, 62, 63] },
+                suelo: { unit: '%', min: 35, max: 75, vals: [61, 59.5, 58.2, 57.4, 56.8, 58.0] },
+                luz: { unit: 'lux', min: 2000, max: 15000, vals: [11200, 12800, 14500, 14900, 13800, 13100] },
+                tanque: { unit: '%', min: 15, max: 100, vals: [82, 81, 80, 79, 78.5, 78] }
+            };
+            const cfg = demoConfig[currentChartVariable] || demoConfig.temperatura;
+            const labels = ['10:00', '10:30', '11:00', '11:30', '12:00', '12:30'];
+            const demoPayload = {
+                variable: currentChartVariable,
+                unit: cfg.unit,
+                comfortMin: cfg.min,
+                comfortMax: cfg.max,
+                xLabels: labels,
+                points: labels.map((label, i) => ({ label: label, value: cfg.vals[i] })),
+                sensorName: 'Simulación Demo'
+            };
+            if (subtitleEl) subtitleEl.textContent = 'Simulación Demo • Ventana ' + currentChartRange;
+            if (legendLabelEl) legendLabelEl.textContent = (labelNames[currentChartVariable] || currentChartVariable) + ' (' + cfg.unit + ')';
+            if (legendDotEl) legendDotEl.className = dotColors[currentChartVariable] || 'w-3 h-3 rounded-full bg-emerald-600';
+            if (comfortEl) comfortEl.textContent = 'Banda confort: ' + cfg.min + ' - ' + cfg.max + ' ' + cfg.unit;
+            renderHistoryChart('telemetryHistoryChart', demoPayload);
+            return;
+        }
 
         try {
             const data = await api.request('/mediciones/historico?variable=' + encodeURIComponent(currentChartVariable) + '&rango=' + encodeURIComponent(currentChartRange));
@@ -679,11 +638,9 @@ require_once __DIR__ . '/includes/header.php';
                     hum_air_pct: h,
                     hum_soil_pct: s,
                     radiation_lux: 18500,
-                    temp_substrate_c: 22.1,
+                    tank_level_pct: 78.0,
                     vpd_kpa: calculateVPD(t, h),
-                    dew_point_c: calculateDewPoint(t, h),
-                    ec_ms_cm: null,
-                    co2_ppm: null
+                    dew_point_c: calculateDewPoint(t, h)
                 }
             });
             await loadHistoryChartData();
@@ -695,6 +652,18 @@ require_once __DIR__ . '/includes/header.php';
 
         try {
             const live = await api.request('/api/v1/telemetry/live');
+            // Respaldo compatible: si el backend desplegado aún no expone tank_level_pct,
+            // se consulta SENS-TANK-01 desde GET /dispositivos.
+            if (live && live.data && live.data.tank_level_pct === undefined) {
+                try {
+                    const devices = await api.request('/dispositivos');
+                    const tank = Array.isArray(devices) ? devices.find((x) => x && x.id === 'SENS-TANK-01') : null;
+                    const parsedTank = tank && tank.online && tank.value !== '--' ? Number(tank.value) : null;
+                    live.data.tank_level_pct = parsedTank !== null && !Number.isNaN(parsedTank) ? parsedTank : null;
+                } catch (_tankErr) {
+                    live.data.tank_level_pct = null;
+                }
+            }
             updateTelemetryCards(live);
             if (notifyUser) {
                 showNotification('Telemetría actualizada desde backend', 'success');

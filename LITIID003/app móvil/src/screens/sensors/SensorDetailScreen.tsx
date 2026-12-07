@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, Share, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import {
   Badge,
@@ -15,7 +15,7 @@ import { LineChart } from '../../components/home';
 import { StatTriplet, ThresholdRuleCard, ThresholdSheet } from '../../components/sensors';
 import { BackPill, StackScreenLayout } from '../../components/layout/ScreenLayout';
 import { useAsync } from '../../hooks/useAsync';
-import { calibrateSensor, getSensorDetail, saveThresholds } from '../../services/api';
+import { calibrateSensor, exportSensorCsv, getSensorDetail, saveThresholds } from '../../services/api';
 import { colors, ms, radius, spacing, typography } from '../../theme';
 import type { RootScreenProps } from '../../navigation/types';
 import type { ChartRange } from '../../types/home';
@@ -29,13 +29,15 @@ const RANGES: { value: ChartRange; label: string }[] = [
 
 export function SensorDetailScreen({ route }: RootScreenProps<'SensorDetalle'>) {
   const { sensorId } = route.params;
-  const { data, error, loading, refreshing, refresh, setData } = useAsync(
-    () => getSensorDetail(sensorId),
-    [sensorId],
-  );
   const [range, setRange] = useState<ChartRange>('24h');
+  // Recarga el histórico y estadísticas reales del backend al cambiar la ventana temporal.
+  const { data, error, loading, refreshing, refresh, setData } = useAsync(
+    () => getSensorDetail(sensorId, range),
+    [sensorId, range],
+  );
   const [sheet, setSheet] = useState(false);
   const [calibrating, setCalibrating] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const onSaveThresholds = async (min: number, max: number) => {
     await saveThresholds(sensorId, min, max);
@@ -49,6 +51,51 @@ export function SensorDetailScreen({ route }: RootScreenProps<'SensorDetalle'>) 
       Alert.alert('Calibración enviada', `El nodo ${sensorId} recalibrará su lectura en el próximo ciclo.`);
     } finally {
       setCalibrating(false);
+    }
+  };
+
+  /**
+   * Exporta el histórico del sensor en formato CSV.
+   * En web descarga el archivo directamente; en Android/iOS abre la hoja nativa
+   * de compartir para guardar en Archivos, Drive o enviar por correo.
+   *
+   * @returns {Promise<void>}
+   */
+  const onExportCsv = async () => {
+    setExporting(true);
+    try {
+      const { filename, csv } = await exportSensorCsv(sensorId, range, data ?? undefined);
+
+      if (Platform.OS === 'web') {
+        const g = globalThis as {
+          Blob?: typeof Blob;
+          URL?: { createObjectURL: (b: Blob) => string; revokeObjectURL: (u: string) => void };
+          document?: {
+            createElement: (tag: string) => { href: string; download: string; click: () => void };
+          };
+        };
+        if (g.Blob && g.URL && g.document) {
+          const blob = new g.Blob([csv], { type: 'text/csv;charset=utf-8;' });
+          const url = g.URL.createObjectURL(blob);
+          const link = g.document.createElement('a');
+          link.href = url;
+          link.download = filename;
+          link.click();
+          g.URL.revokeObjectURL(url);
+          Alert.alert('CSV exportado', `Se descargó ${filename}.`);
+          return;
+        }
+      }
+
+      // En dispositivos móviles nativos se usa Share sin requerir módulos nativos extra.
+      await Share.share({
+        title: filename,
+        message: csv,
+      });
+    } catch (e) {
+      Alert.alert('Error al exportar CSV', e instanceof Error ? e.message : 'No se pudo generar el reporte CSV.');
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -108,7 +155,7 @@ export function SensorDetailScreen({ route }: RootScreenProps<'SensorDetalle'>) 
             <CardHeader
               icon="chart-line"
               title={data.history.title}
-              right={<Text style={[typography.caption, { color: colors.textMuted }]}>Unidad: {data.history.unit} HR</Text>}
+              right={<Text style={[typography.caption, { color: colors.textMuted }]}>Unidad: {data.history.unit || data.unit}</Text>}
             />
             <SegmentedControl options={RANGES} value={range} onChange={setRange} />
             <LineChart
@@ -118,12 +165,12 @@ export function SensorDetailScreen({ route }: RootScreenProps<'SensorDetalle'>) 
               bandMax={data.history.comfortMax}
               bandLabel={`Zona Óptima (${data.history.comfortMin}-${data.history.comfortMax}${data.history.unit})`}
               threshold={data.history.threshold}
-              thresholdLabel={`Umbral de riego ${data.history.threshold}${data.history.unit}`}
+              thresholdLabel={`Umbral ${data.history.threshold}${data.history.unit}`}
               xLabels={data.history.xLabels}
             />
             <View style={styles.legend}>
-              <Legend color={colors.chartLine} label="Humedad Real" />
-              <Legend color={colors.danger} label={`Umbral ${data.history.threshold}%`} />
+              <Legend color={colors.chartLine} label="Lectura Real" />
+              <Legend color={colors.danger} label={`Umbral ${data.history.threshold}${data.history.unit}`} />
               <Legend color={colors.primarySoft} label="Rango Ideal" square />
             </View>
           </Card>
@@ -157,7 +204,8 @@ export function SensorDetailScreen({ route }: RootScreenProps<'SensorDetalle'>) 
             label="Exportar CSV de datos (Reporte Académico)"
             variant="light"
             icon="download"
-            onPress={() => Alert.alert('Exportación', 'Conecta este botón a GET /mediciones/export?sensor=' + sensorId)}
+            loading={exporting}
+            onPress={onExportCsv}
           />
 
           <ThresholdSheet

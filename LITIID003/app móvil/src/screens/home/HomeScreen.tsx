@@ -5,7 +5,7 @@ import {
   GreenhouseStatusCard,
   ManualIrrigationCard,
   MetricsGrid,
-  SubstrateTempCard,
+  TankLevelCard,
   WelcomeHero,
 } from '../../components/home';
 import { TabScreenLayout } from '../../components/layout/ScreenLayout';
@@ -71,7 +71,10 @@ export function HomeScreen({ navigation }: TabScreenProps<'Inicio'>) {
               navigation.navigate('SensorDetalle', { sensorId: METRIC_TO_SENSOR[m.id] ?? 'SENS-ENV-01' })
             }
           />
-          <SubstrateTempCard {...data.substrate} />
+          <TankLevelCard
+            {...data.tank}
+            onPress={() => navigation.navigate('SensorDetalle', { sensorId: 'SENS-TANK-01' })}
+          />
           <EnvironmentChartCard
             onConfigureThresholds={() => navigation.navigate('SensorDetalle', { sensorId: 'SENS-ENV-01' })}
           />

@@ -129,7 +129,6 @@ require_once __DIR__ . '/includes/header.php';
                             <option value="SENS-ENV-01">SENS-ENV-01 (Temperatura Aire)</option>
                             <option value="SENS-HUM-01">SENS-HUM-01 (Humedad Aire)</option>
                             <option value="SENS-LUX-01">SENS-LUX-01 (Radiación Lux)</option>
-                            <option value="SENS-TEMP-S01">SENS-TEMP-S01 (Temp. Sustrato)</option>
                             <option value="SENS-SOIL-01">SENS-SOIL-01 (Humedad Suelo 1)</option>
                             <option value="SENS-SOIL-02">SENS-SOIL-02 (Humedad Suelo 2)</option>
                             <option value="SENS-SOIL-03">SENS-SOIL-03 (Humedad Suelo 3)</option>

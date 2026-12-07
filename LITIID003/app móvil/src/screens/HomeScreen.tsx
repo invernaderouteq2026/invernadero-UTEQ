@@ -9,7 +9,7 @@ import {
   GreenhouseStatusCard,
   ManualIrrigationCard,
   MetricsGrid,
-  SubstrateTempCard,
+  TankLevelCard,
   WelcomeHero,
 } from '../components/home';
 import { useResponsive } from '../hooks/useResponsive';
@@ -105,7 +105,7 @@ export function HomeScreen() {
             onPressMetric={() => navigation.navigate('Sensores')}
           />
 
-          <SubstrateTempCard {...data.substrate} />
+          <TankLevelCard {...data.tank} onPress={() => navigation.navigate('Sensores')} />
 
           <EnvironmentChartCard onConfigureThresholds={() => navigation.navigate('Sensores')} />
 

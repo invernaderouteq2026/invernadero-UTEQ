@@ -67,6 +67,9 @@ function renderSidebarItem(string $href, string $icon, string $label, string $cu
                 
                 // Renderizado de botón hacia la calibración de sondas y configuración de límites
                 echo renderSidebarItem('sensores.php', 'activity', 'Sensores & Umbrales', $currentScript);
+
+                // Renderizado de botón hacia la bitácora agronómica de actividades del cultivo
+                echo renderSidebarItem('actividades.php', 'clipboard-list', 'Actividades', $currentScript);
                 
                 // Renderizado de botón hacia el broker MQTT, microcontroladores y túneles WS
                 echo renderSidebarItem('conectividad.php', 'cpu', 'Conectividad & HW', $currentScript);

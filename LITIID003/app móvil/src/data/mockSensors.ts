@@ -64,19 +64,19 @@ export const mockSensors: Sensor[] = [
     hardware: { icon: 'brightness-5', text: 'Sensor BH1750 Luxómetro' },
   },
   {
-    id: 'SENS-TEMP-S01',
-    name: 'Sensor Temperatura Sustrato',
-    location: 'Cantero 3 (Menta)',
-    icon: 'thermometer-water',
+    id: 'SENS-TANK-01',
+    name: 'Nivel de llenado del tanque',
+    location: 'Tanque principal',
+    icon: 'water-outline',
     online: true,
     status: 'normal',
-    readingLabel: 'TEMPERATURA RADICULAR',
-    value: '22.1',
-    unit: '°C',
-    trend: [22, 22.1, 22.05, 22.1, 22.1, 22.15, 22.1, 22.1, 22.08, 22.1, 22.1],
-    trendLabel: { icon: 'minus', text: 'Estable' },
+    readingLabel: 'NIVEL DEL TANQUE',
+    value: '78',
+    unit: '%',
+    trend: [82, 81, 81, 80, 80, 79, 79, 79, 78, 78, 78],
+    trendLabel: { icon: 'check-circle-outline', text: 'Nivel seguro (mín. 15%)' },
     lastSeen: 'Hace 1 min',
-    hardware: { icon: 'water-thermometer-outline', text: 'Sonda sumergible DS18B20' },
+    hardware: { icon: 'waves', text: 'HC-SR04 • Pines GPIO 19 (TRIG), GPIO 18 (ECHO)' },
   },
 ];
 
@@ -195,7 +195,6 @@ export function buildDetailFromSensor(s: Sensor): SensorDetail {
       step: isTemp ? 0.5 : 1,
       automations: isTemp
         ? [
-            { id: 'fan', icon: 'fan', title: 'Extractores automáticos', description: 'Activar si supera los 26.5 °C' },
             { id: 'push', icon: 'bell-ring-outline', title: 'Alerta push telefónica', description: 'Notificar si temperatura < 18.0 °C' },
           ]
         : base.thresholdEditor.automations,

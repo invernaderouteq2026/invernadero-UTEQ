@@ -3,13 +3,19 @@ import { Router } from 'express';
 import os from 'node:os';
 import { obtenerEstadoMqtt } from '../mqtt_estado.js';
 import {
-  ErrorApi, actividadDeBorrador, actividadMovil, comandoDeMovil, detalleSensor, invernaderoMovil,
-  medicionesActual, notificacionAlerta, nodoRed, perfilMovil, resumenActividades, resumenActuadores,
-  sensorMovil, serieMovil, valorActual,
+  ESTADO_ACTIVIDAD_BD, ErrorApi, actividadDeBorrador, actividadMovil, comandoDeMovil, csvHistorico, detalleSensor,
+  invernaderoMovil, medicionesActual, notificacionAlerta, nodoRed, perfilMovil, promediarHistoricoPorPeriodo,
+  resumenActividades, resumenActuadores, sensorMovil, serieMovil, valorActual,
 } from './formato.js';
 
 const HORA = 3_600_000;
-const VARIABLES = { temperatura: 'temperatura_aire', humedad: 'humedad_aire', luz: 'iluminancia' };
+const VARIABLES = {
+  temperatura: 'temperatura_aire',
+  humedad: 'humedad_aire',
+  suelo: 'humedad_suelo',
+  luz: 'iluminancia',
+  tanque: 'nivel_tanque',
+};
 const RANGOS = { '1h': [HORA, '5 minutes'], '6h': [6 * HORA, '30 minutes'], '24h': [24 * HORA, '1 hour'], '7d': [168 * HORA, '6 hours'] };
 const ID = /^[A-Za-z0-9_-]{1,40}$/;
 
@@ -44,14 +50,41 @@ export function rutasMovil({ datos, ahora, estadoMqtt = obtenerEstadoMqtt }) {
   r.get('/mediciones/historico', async (req, res) => {
     const variable = buscar(VARIABLES, req.query.variable);
     const rango = buscar(RANGOS, req.query.rango);
-    if (!variable || !rango) throw new ErrorApi(400, 'variable (temperatura|humedad|luz) y rango (1h|6h|24h|7d) son obligatorios');
+    if (!variable || !rango) throw new ErrorApi(400, 'variable (temperatura|humedad|suelo|luz|tanque) y rango (1h|6h|24h|7d) son obligatorios');
     const filas = await datos.ultimas(req.ctx);
     const row = filas.find((x) => x.variable === variable);
     if (!row) throw new ErrorApi(404, 'No hay sensor para esa variable');
     const hasta = ahora().getTime();
     const desde = hasta - rango[0];
-    const hist = (await datos.historico(req.ctx, { nodo: row.nodo, variable, desde, hasta, intervalo: rango[1] })).filter((h) => h.indice === row.indice);
+    const rawHist = await datos.historico(req.ctx, { nodo: row.nodo, variable, desde, hasta, intervalo: rango[1] });
+    // Para humedad_suelo (3 sondas capacitivas) se promedian las zonas por periodo; en sensores únicos se filtra por índice.
+    const hist =
+      variable === 'humedad_suelo'
+        ? promediarHistoricoPorPeriodo(rawHist)
+        : rawHist.filter((h) => h.indice === row.indice);
     res.json(serieMovil({ variable: req.query.variable, row, filas: hist, desde, hasta, rango: req.query.rango }));
+  });
+
+  // Exportación CSV de mediciones históricas para un sensor específico (Reporte Académico).
+  r.get('/mediciones/export', async (req, res) => {
+    const sensorId = typeof req.query.sensor === 'string' ? req.query.sensor.trim() : '';
+    if (!sensorId) throw new ErrorApi(400, 'sensor es obligatorio (ej. SENS-ENV-01)');
+    const rangoClave = typeof req.query.rango === 'string' && req.query.rango ? req.query.rango : '24h';
+    const rango = buscar(RANGOS, rangoClave);
+    if (!rango) throw new ErrorApi(400, 'rango debe ser 1h, 6h, 24h o 7d');
+
+    const { row } = await sensorOr404(req.ctx, sensorId);
+    const hasta = ahora().getTime();
+    const desde = hasta - rango[0];
+    const rawHist = await datos.historico(req.ctx, {
+      nodo: row.nodo, variable: row.variable, desde, hasta, intervalo: rango[1],
+    });
+    const hist = row.indice == null ? rawHist : rawHist.filter((h) => h.indice === row.indice);
+    const csv = csvHistorico({ row, filas: hist });
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="mediciones_${row.codigo}_${rangoClave}.csv"`);
+    res.send(csv);
   });
 
   r.get('/dispositivos', async (req, res) => {
@@ -60,19 +93,23 @@ export function rutasMovil({ datos, ahora, estadoMqtt = obtenerEstadoMqtt }) {
   });
 
   r.get('/dispositivos/:id/detalle', async (req, res) => {
+    const rangoClave = typeof req.query.rango === 'string' && req.query.rango ? req.query.rango : '24h';
+    const rango = buscar(RANGOS, rangoClave);
+    if (!rango) throw new ErrorApi(400, 'rango debe ser 1h, 6h, 24h o 7d');
+
     const { row } = await sensorOr404(req.ctx, req.params.id);
     const t = ahora();
     const hasta = t.getTime();
-    const desde = hasta - 24 * HORA;
+    const desde = hasta - rango[0];
     const [stats, hist, reglas, inv, nodos] = await Promise.all([
       datos.estadistica(req.ctx, row.codigo, desde, hasta),
-      datos.historico(req.ctx, { nodo: row.nodo, variable: row.variable, desde, hasta, intervalo: '1 hour' }),
+      datos.historico(req.ctx, { nodo: row.nodo, variable: row.variable, desde, hasta, intervalo: rango[1] }),
       datos.reglas(req.ctx),
       datos.invernadero(req.ctx),
       datos.estadoNodos(req.ctx),
     ]);
     res.json(detalleSensor({
-      row, stats, reglas, cultivo: inv.cultivo, ahora: t, desde, hasta,
+      row, stats, reglas, cultivo: inv.cultivo, ahora: t, desde, hasta, rango: rangoClave,
       historico: row.indice == null ? hist : hist.filter((h) => h.indice === row.indice),
       firmware: nodos.find((n) => n.codigo === row.nodo)?.firmware_version,
     }));
@@ -155,6 +192,18 @@ export function rutasMovil({ datos, ahora, estadoMqtt = obtenerEstadoMqtt }) {
     const { fila, error } = actividadDeBorrador(req.body);
     if (error) throw new ErrorApi(400, error);
     await datos.crearActividad(req.ctx, fila);
+    res.status(204).end();
+  });
+
+  // Permite marcar una actividad como pendiente, enProceso o completada en BD.
+  r.patch('/actividades/:id', async (req, res) => {
+    if (!/^\d+$/.test(req.params.id)) throw new ErrorApi(400, 'id de actividad inválido');
+    const b = cuerpo(req);
+    const rawEstado = b.status ?? b.estado;
+    const estadoBd = buscar(ESTADO_ACTIVIDAD_BD, rawEstado);
+    if (!estadoBd) throw new ErrorApi(400, 'status debe ser pendiente, enProceso o completada');
+    const actualizada = await datos.actualizarActividad(req.ctx, Number(req.params.id), estadoBd);
+    if (!actualizada) throw new ErrorApi(404, 'Actividad no encontrada');
     res.status(204).end();
   });
 

@@ -59,8 +59,8 @@ require_once __DIR__ . '/includes/header.php';
                 </div>
             </div>
 
-            <!-- Fila: 4 Tarjetas de Actuadores -->
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <!-- Fila: Tarjeta de Actuador Físico Conectado -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
 
                 <!-- ACTUADOR 1: BOMBA DE RIEGO (bomba_riego) - HARDWARE REAL -->
                 <div class="bg-white p-5 rounded-xl border-2 border-emerald-200 shadow-xs space-y-4 flex flex-col justify-between">
@@ -115,108 +115,6 @@ require_once __DIR__ . '/includes/header.php';
                             <span>Código: bomba_riego</span>
                             <span class="text-emerald-700 font-semibold">Hardware Activo</span>
                         </div>
-                    </div>
-                </div>
-
-                <!-- ACTUADOR 2: ILUMINACIÓN LED DIMMER (Sin hardware físico) -->
-                <div class="bg-slate-50/80 p-5 rounded-xl border border-dashed border-slate-300 shadow-xs space-y-4 flex flex-col justify-between opacity-75">
-                    <div>
-                        <div class="flex items-center justify-between border-b border-slate-200 pb-2">
-                            <div class="flex items-center gap-2">
-                                <i data-lucide="sun" class="w-4 h-4 text-slate-400"></i>
-                                <div>
-                                    <span class="text-[9px] font-mono text-slate-400 uppercase font-bold block">CANAL PWM-03</span>
-                                    <h3 class="text-xs font-bold text-slate-700">Iluminación LED</h3>
-                                </div>
-                            </div>
-                            <span class="px-2 py-0.5 text-[9px] font-mono font-bold bg-slate-200 text-slate-600 rounded">
-                                No instalado en hardware
-                            </span>
-                        </div>
-
-                        <div class="py-2 space-y-1">
-                            <div class="flex items-center justify-between text-xs font-mono">
-                                <span class="text-slate-500 text-[10px] uppercase font-bold">Atenuación / Dimmer</span>
-                                <span class="font-extrabold text-slate-500">--</span>
-                            </div>
-                            <input type="range" min="0" max="100" value="0" disabled class="w-full accent-slate-400 cursor-not-allowed">
-                        </div>
-
-                        <div class="p-2.5 bg-white rounded-lg border border-slate-200 text-[11px] text-slate-500 leading-snug">
-                            Módulo de maqueta sin actuador físico conectado en el invernadero actual.
-                        </div>
-                    </div>
-
-                    <div class="pt-2 border-t border-slate-200 flex items-center justify-between text-xs">
-                        <span class="text-[10px] font-mono text-slate-400">Control deshabilitado</span>
-                        <button type="button" disabled class="px-2.5 py-1 text-[10px] font-bold bg-slate-200 text-slate-500 rounded cursor-not-allowed">
-                            No instalado
-                        </button>
-                    </div>
-                </div>
-
-                <!-- ACTUADOR 3: EXTRACTORES & VENTILA CENITAL (Sin hardware físico) -->
-                <div class="bg-slate-50/80 p-5 rounded-xl border border-dashed border-slate-300 shadow-xs space-y-4 flex flex-col justify-between opacity-75">
-                    <div>
-                        <div class="flex items-center justify-between border-b border-slate-200 pb-2">
-                            <div class="flex items-center gap-2">
-                                <i data-lucide="fan" class="w-4 h-4 text-slate-400"></i>
-                                <div>
-                                    <span class="text-[9px] font-mono text-slate-400 uppercase font-bold block">EXTRACTOR M-02</span>
-                                    <h3 class="text-xs font-bold text-slate-700">Extractores &amp; Techo</h3>
-                                </div>
-                            </div>
-                            <span class="px-2 py-0.5 text-[9px] font-mono font-bold bg-slate-200 text-slate-600 rounded">
-                                No instalado en hardware
-                            </span>
-                        </div>
-
-                        <div class="py-2 space-y-1">
-                            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">VELOCIDAD DEL EXTRACTOR</span>
-                            <div class="grid grid-cols-4 gap-1 text-xs font-semibold">
-                                <button type="button" disabled class="py-1 rounded bg-slate-200 text-slate-400 cursor-not-allowed">OFF</button>
-                                <button type="button" disabled class="py-1 rounded bg-slate-200 text-slate-400 cursor-not-allowed">Baja</button>
-                                <button type="button" disabled class="py-1 rounded bg-slate-200 text-slate-400 cursor-not-allowed">Media</button>
-                                <button type="button" disabled class="py-1 rounded bg-slate-200 text-slate-400 cursor-not-allowed">Alta</button>
-                            </div>
-                        </div>
-
-                        <div class="p-2.5 bg-white rounded-lg border border-slate-200 text-[11px] text-slate-500 leading-snug">
-                            Módulo de maqueta sin actuador físico conectado en el invernadero actual.
-                        </div>
-                    </div>
-
-                    <div class="pt-2 border-t border-slate-200 text-[10px] text-slate-400 font-mono">
-                        No instalado en hardware
-                    </div>
-                </div>
-
-                <!-- ACTUADOR 4: NEBULIZADOR (Sin hardware físico) -->
-                <div class="bg-slate-50/80 p-5 rounded-xl border border-dashed border-slate-300 shadow-xs space-y-4 flex flex-col justify-between opacity-75">
-                    <div>
-                        <div class="flex items-center justify-between border-b border-slate-200 pb-2">
-                            <div class="flex items-center gap-2">
-                                <i data-lucide="cloud-rain" class="w-4 h-4 text-slate-400"></i>
-                                <div>
-                                    <span class="text-[9px] font-mono text-slate-400 uppercase font-bold block">NEBULIZADOR NB-01</span>
-                                    <h3 class="text-xs font-bold text-slate-700">Humidificador</h3>
-                                </div>
-                            </div>
-                            <span class="px-2 py-0.5 text-[9px] font-mono font-bold bg-slate-200 text-slate-600 rounded">
-                                No instalado en hardware
-                            </span>
-                        </div>
-
-                        <div class="p-2.5 bg-white rounded-lg border border-slate-200 text-[11px] text-slate-500 leading-snug mt-3">
-                            Módulo de maqueta sin actuador físico conectado en el invernadero actual.
-                        </div>
-                    </div>
-
-                    <div class="pt-2 border-t border-slate-200 flex items-center justify-between text-xs">
-                        <span class="text-[10px] font-mono text-slate-400">Control deshabilitado</span>
-                        <button type="button" disabled class="px-2.5 py-1 text-[10px] font-bold bg-slate-200 text-slate-500 rounded cursor-not-allowed">
-                            No instalado
-                        </button>
                     </div>
                 </div>
 

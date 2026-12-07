@@ -69,6 +69,7 @@ const datos = {
   }),
   actividades: async () => [{ id: 1, tipo: 'RIEGO', cantero: 'c1', programada_en: hace(3600), responsable: { initials: 'CM', name: 'Carlos M.', role: 'Estudiante' }, descripcion: 'Regar el cantero uno', observaciones: null, estado: 'EN_PROCESO', fotos: [] }],
   crearActividad: registrar('crearActividad'),
+  actualizarActividad: async (ctx, id, estado) => (llamadas.push(['actualizarActividad', id, estado]), id === 999 ? null : { id }),
   bitacora: async (ctx, f) => (llamadas.push(['bitacora', f]), { total: 120, filas: [{ ocurrido_en: hace(60), tipo: 'manual', dispositivo: 'ACT-BOMBA-01', detalle: 'ENCENDER', disparador: 'MANUAL', estado: 'CONFIRMADO' }] }),
 };
 
@@ -87,7 +88,8 @@ async function pedir(metodo, ruta, cuerpo, cabeceras = {}) {
     body: cuerpo === undefined ? undefined : typeof cuerpo === 'string' ? cuerpo : JSON.stringify(cuerpo),
   });
   const texto = await res.text();
-  return { status: res.status, texto, json: texto ? JSON.parse(texto) : undefined, res };
+  const esJson = (res.headers.get('content-type') || '').includes('json');
+  return { status: res.status, texto, json: texto && esJson ? JSON.parse(texto) : undefined, res };
 }
 
 /* ── comprobadores de forma según app móvil/src/types ── */
@@ -172,8 +174,26 @@ describe('rutas móviles', () => {
     puntos(json.points);
     const luz = (await pedir('GET', '/mediciones/historico?variable=luz&rango=1h')).json; // sin umbral: banda = rango de datos
     assert.ok(luz.comfortMin <= luz.comfortMax && luz.points.length >= 2);
+    const suelo = await pedir('GET', '/mediciones/historico?variable=suelo&rango=6h');
+    assert.equal(suelo.status, 200);
+    assert.equal(suelo.json.variable, 'suelo');
+    puntos(suelo.json.points);
+    const tanque = await pedir('GET', '/mediciones/historico?variable=tanque&rango=24h');
+    assert.equal(tanque.status, 200);
+    assert.equal(tanque.json.variable, 'tanque');
     for (const q of ['', '?variable=x&rango=1h', '?variable=luz&rango=2h', '?variable=__proto__&rango=1h'])
       assert.equal((await pedir('GET', '/mediciones/historico' + q)).status, 400, q);
+  });
+
+  test('mediciones/export: CSV válido, 400 y 404', async () => {
+    const ok = await pedir('GET', '/mediciones/export?sensor=SENS-ENV-01&rango=24h');
+    assert.equal(ok.status, 200);
+    assert.match(ok.res.headers.get('content-type') || '', /text\/csv/);
+    assert.match(ok.texto, /^sensor_id,variable,unidad,periodo_iso,promedio,minimo,maximo,lecturas/m);
+    assert.match(ok.texto, /SENS-ENV-01/);
+    assert.equal((await pedir('GET', '/mediciones/export')).status, 400);
+    assert.equal((await pedir('GET', '/mediciones/export?sensor=SENS-ENV-01&rango=99h')).status, 400);
+    assert.equal((await pedir('GET', '/mediciones/export?sensor=NOPE')).status, 404);
   });
 
   test('dispositivos: un Sensor por fila, sin lectura -> "--" y offline', async () => {
@@ -202,6 +222,10 @@ describe('rutas móviles', () => {
     json.thresholdEditor.automations.forEach((a) => campos(a, ['id', 'icon', 'title', 'description'], 'Automation'));
     assert.equal(json.firmware, 'FW v1.2.0');
     assert.equal(json.crop.scientific, 'Ocimum basilicum');
+    const r7d = await pedir('GET', '/dispositivos/SENS-ENV-01/detalle?rango=7d');
+    assert.equal(r7d.status, 200);
+    assert.equal(r7d.json.stats[1].caption, 'Periodo 7d');
+    assert.equal((await pedir('GET', '/dispositivos/SENS-ENV-01/detalle?rango=2h')).status, 400);
     assert.equal((await pedir('GET', '/dispositivos/NOPE/detalle')).status, 404);
   });
 
@@ -287,6 +311,13 @@ describe('rutas móviles', () => {
     assert.equal(llamadas[0][2].tipo, 'RIEGO');
     for (const mal of [{ ...ok, type: 'x' }, { ...ok, bedId: '' }, { ...ok, date: 'ayer' }, { ...ok, responsible: null }, { ...ok, description: 'corto' }])
       assert.equal((await pedir('POST', '/actividades', mal)).status, 400);
+
+    llamadas.length = 0;
+    assert.equal((await pedir('PATCH', '/actividades/1', { status: 'completada' })).status, 204);
+    assert.deepEqual(llamadas[0], ['actualizarActividad', 1, 'COMPLETADA']);
+    assert.equal((await pedir('PATCH', '/actividades/abc', { status: 'completada' })).status, 400);
+    assert.equal((await pedir('PATCH', '/actividades/1', { status: 'otra' })).status, 400);
+    assert.equal((await pedir('PATCH', '/actividades/999', { status: 'completada' })).status, 404);
   });
 
   test('invernaderos/actual y red/estado', async () => {
@@ -317,6 +348,7 @@ describe('contrato web /api/v1', () => {
     assert.equal(json.zone_id, 1);
     assert.equal(json.data.hum_soil_pct, 65);
     assert.equal(json.data.radiation_lux, 18500);
+    assert.equal(json.data.tank_level_pct, null);
     assert.equal(json.data.ec_ms_cm, null);
     assert.equal(json.data.co2_ppm, null);
     assert.ok(json.data.vpd_kpa > 0 && json.data.dew_point_c < json.data.temp_air_c);

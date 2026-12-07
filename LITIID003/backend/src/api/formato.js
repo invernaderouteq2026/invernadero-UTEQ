@@ -85,6 +85,7 @@ export function telemetriaWeb(filas, ahora) {
     hum_soil_pct: redondear(valorActual(filas, 'humedad_suelo', ahora), 1),
     radiation_lux: lux == null ? null : Math.round(lux),
     temp_substrate_c: redondear(valorActual(filas, 'temperatura_suelo', ahora), 1),
+    tank_level_pct: redondear(valorActual(filas, 'nivel_tanque', ahora), 1),
     vpd_kpa: redondear(vpd(t, h), 2),
     dew_point_c: redondear(puntoRocio(t, h), 1),
     ec_ms_cm: null, // sin sensor: nunca se inventa
@@ -180,15 +181,55 @@ export function puntosGrafica(filas, rango) {
 }
 
 /**
- * Banda de confort: umbral óptimo de la BD. Sin umbral no se inventa uno: la banda
- * abarca el rango de los datos (no distorsiona la escala de LineChart, que exige números).
+ * Promedia lecturas históricas por periodo cuando una variable proviene de
+ * múltiples sondas (p. ej. humedad_suelo en Zonas 1–3).
+ *
+ * @param {Array<Record<string, unknown>>} filas Filas devueltas por fn_historico.
+ * @returns {Array<{ periodo: string, promedio: number, sensor: string }>}
+ */
+export function promediarHistoricoPorPeriodo(filas) {
+  const grupos = new Map();
+  for (const r of filas) {
+    if (r?.promedio == null || !r?.periodo) continue;
+    const key = new Date(r.periodo).toISOString();
+    const cur = grupos.get(key) ?? { suma: 0, cuenta: 0 };
+    cur.suma += Number(r.promedio);
+    cur.cuenta += 1;
+    grupos.set(key, cur);
+  }
+  return [...grupos.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([periodo, g]) => ({
+      periodo,
+      promedio: redondear(g.suma / g.cuenta, 2),
+      sensor: 'Suelo (Promedio Zonas 1–3)',
+    }));
+}
+
+/**
+ * Banda de confort: umbral óptimo de la BD. Para variables con solo umbral
+ * crítico inferior (como nivel_tanque >= 15 %), usa min_critico hasta rango_max.
+ * Sin umbral no se inventa uno: la banda abarca el rango de los datos.
  */
 export function bandaConfort(row, puntos) {
   const v = puntos.map((p) => p.value);
-  return {
-    min: row?.min_optimo != null ? Number(row.min_optimo) : v.length ? Math.min(...v) : 0,
-    max: row?.max_optimo != null ? Number(row.max_optimo) : v.length ? Math.max(...v) : 0,
-  };
+  const min =
+    row?.min_optimo != null
+      ? Number(row.min_optimo)
+      : row?.min_critico != null
+        ? Number(row.min_critico)
+        : v.length
+          ? Math.min(...v)
+          : 0;
+  const max =
+    row?.max_optimo != null
+      ? Number(row.max_optimo)
+      : row?.min_critico != null && row?.rango_max != null
+        ? Number(row.rango_max)
+        : v.length
+          ? Math.max(...v)
+          : 0;
+  return { min, max };
 }
 
 export function serieMovil({ variable, row, filas, desde, hasta, rango }) {
@@ -203,6 +244,49 @@ export function serieMovil({ variable, row, filas, desde, hasta, rango }) {
     points,
     sensorName: filas[0]?.sensor ?? row?.variable_nombre ?? variable,
   };
+}
+
+/**
+ * Escapa un campo conforme a RFC 4180 y mitiga CSV Formula Injection en textos
+ * no numéricos que inicien con =, +, - o @.
+ *
+ * @param {unknown} v Valor de celda a serializar.
+ * @returns {string} Celda CSV segura.
+ */
+function escaparCsv(v) {
+  if (v === null || v === undefined) return '';
+  let s = String(v);
+  // Evitar inyección de fórmulas en hojas de cálculo solo para cadenas no numéricas.
+  if (typeof v !== 'number' && /^[=+\-@]/.test(s) && Number.isNaN(Number(s))) {
+    s = `'${s}`;
+  }
+  return /[",\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+}
+
+/**
+ * Serializa el histórico agregado de un sensor en formato CSV UTF-8 listo
+ * para reporte académico (GET /mediciones/export).
+ *
+ * @param {{ row: Record<string, unknown>, filas: Array<Record<string, unknown>> }} params
+ * @returns {string} Documento CSV con cabecera y filas ordenadas.
+ */
+export function csvHistorico({ row, filas }) {
+  const encabezado = ['sensor_id', 'variable', 'unidad', 'periodo_iso', 'promedio', 'minimo', 'maximo', 'lecturas'];
+  const lineas = [encabezado.join(',')];
+  for (const h of filas) {
+    const periodo = h.periodo ? new Date(h.periodo).toISOString() : '';
+    lineas.push([
+      escaparCsv(row.codigo),
+      escaparCsv(row.variable_nombre ?? row.variable),
+      escaparCsv(row.unidad ?? ''),
+      escaparCsv(periodo),
+      escaparCsv(h.promedio != null ? Number(h.promedio) : ''),
+      escaparCsv(h.minimo != null ? Number(h.minimo) : ''),
+      escaparCsv(h.maximo != null ? Number(h.maximo) : ''),
+      escaparCsv(h.lecturas != null ? Number(h.lecturas) : ''),
+    ].join(','));
+  }
+  return lineas.join('\n');
 }
 
 /* ── Detalle de sensor ── */
@@ -226,11 +310,11 @@ function reglasUmbral(r) {
   return reglas;
 }
 
-export function detalleSensor({ row, stats, historico, reglas, cultivo, firmware, ahora, desde, hasta }) {
+export function detalleSensor({ row, stats, historico, reglas, cultivo, firmware, ahora, desde, hasta, rango = '24h' }) {
   const n = nivel(row);
   const valido = row.valido === true && row.valor != null;
   const unidad = row.unidad ?? '';
-  const puntos = puntosGrafica(historico, '24h');
+  const puntos = puntosGrafica(historico, rango);
   const banda = bandaConfort(row, puntos);
   const rMin = row.rango_min != null ? Number(row.rango_min) : 0;
   const rMax = row.rango_max != null ? Number(row.rango_max) : 100;
@@ -260,14 +344,14 @@ export function detalleSensor({ row, stats, historico, reglas, cultivo, firmware
     firmware: firmware ? `FW v${firmware}` : 'N/D',
     stats: [
       st('MÍNIMO', stats?.minimo, stats?.minimo_en ? hora12(stats.minimo_en) : '', 'trending-down'),
-      st('PROMEDIO', stats?.promedio, 'Periodo 24h', 'chart-line-variant'),
+      st('PROMEDIO', stats?.promedio, `Periodo ${rango}`, 'chart-line-variant'),
       st('MÁXIMO', stats?.maximo, stats?.maximo_en ? hora12(stats.maximo_en) : '', 'trending-up'),
     ],
     history: {
       title: `Histórico de ${row.variable_nombre}`,
       unit: unidad,
       points: puntos,
-      xLabels: etiquetasX(desde, hasta, '24h'),
+      xLabels: etiquetasX(desde, hasta, rango),
       comfortMin: banda.min,
       comfortMax: banda.max,
       // El tipo exige número: sin umbral la línea cae en el borde inferior de la banda.
@@ -413,6 +497,14 @@ export function notificacionAlerta(a, { codigoSensor, resuelta }, ahora) {
 export const TIPO_ACTIVIDAD = { riego: 'RIEGO', inspeccion: 'INSPECCION', medicion: 'MEDICION', fertilizacion: 'FERTILIZACION', mantenimiento: 'MANTENIMIENTO' };
 const TIPO_APP = Object.fromEntries(Object.entries(TIPO_ACTIVIDAD).map(([k, v]) => [v, k]));
 const ESTADO_APP = { PENDIENTE: 'pendiente', EN_PROCESO: 'enProceso', COMPLETADA: 'completada' };
+export const ESTADO_ACTIVIDAD_BD = {
+  pendiente: 'PENDIENTE',
+  enProceso: 'EN_PROCESO',
+  completada: 'COMPLETADA',
+  PENDIENTE: 'PENDIENTE',
+  EN_PROCESO: 'EN_PROCESO',
+  COMPLETADA: 'COMPLETADA',
+};
 const META = {
   riego: ['water-outline', 'Riego'],
   inspeccion: ['magnify', 'Inspección'],
