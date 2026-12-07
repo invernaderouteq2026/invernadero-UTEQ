@@ -562,19 +562,66 @@ require_once __DIR__ . '/includes/header.php';
             const aiRes = await api.request('/api/v1/ai/latest');
             const rows = aiRes && Array.isArray(aiRes.data) ? aiRes.data : [];
             if (rows.length > 0) {
-                const item = rows[0];
-                const conf = item.confianza != null ? ' • Confianza: ' + api.escapeHtml(item.confianza) : '';
+                // Priorizar la recomendación principal más reciente; si no existe, usar el último registro IA.
+                const item = rows.find((r) => r && r.tipo === 'RECOMENDACION') || rows[0];
+                const genDate = item.generado_en ? new Date(item.generado_en) : null;
+                const genLabel = genDate && !Number.isNaN(genDate.getTime())
+                    ? genDate.toLocaleString('es-MX', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+                    : (item.generado_en || '');
+                const confNum = item.confianza != null ? Number(item.confianza) : NaN;
+                const confLabel = !Number.isNaN(confNum)
+                    ? ' • Confianza: ' + (confNum <= 1 ? Math.round(confNum * 100) + '%' : confNum.toFixed(1) + '%')
+                    : '';
+
                 if (aiMeta) {
-                    aiMeta.textContent = api.escapeHtml(item.modelo || 'IA') + ' • ' + api.escapeHtml(item.generado_en || '') + conf;
+                    aiMeta.textContent = (item.modelo || 'IA') + (genLabel ? ' • ' + genLabel : '') + confLabel;
                 }
+
                 if (aiBody) {
-                    const detalle = item.detalle != null ? (typeof item.detalle === 'string' ? item.detalle : JSON.stringify(item.detalle)) : '--';
+                    const rawDet = item.detalle;
+                    const detObj = rawDet && typeof rawDet === 'object' ? rawDet : null;
+                    const texto = detObj
+                        ? (detObj.texto || detObj.mensaje || detObj.recomendacion || 'Recomendación generada sin detalle textual.')
+                        : (rawDet != null ? String(rawDet) : 'Sin detalle disponible.');
+
+                    // Extraer códigos de anomalías o diagnóstico si el asesor los reportó.
+                    const tags = [];
+                    if (detObj && Array.isArray(detObj.anomalias)) {
+                        detObj.anomalias.forEach((code) => {
+                            if (code) tags.push(String(code));
+                        });
+                    } else if (detObj && detObj.codigo) {
+                        tags.push(String(detObj.codigo));
+                    }
+
+                    // Construir píldoras legibles solo con las métricas presentes y no nulas.
+                    const chips = [];
+                    if (detObj) {
+                        if (detObj.humedad_suelo_prom_pct != null) chips.push('Suelo prom.: ' + api.fmt(detObj.humedad_suelo_prom_pct, 1) + '%');
+                        if (detObj.vpd_kpa != null) chips.push('VPD: ' + api.fmt(detObj.vpd_kpa, 2) + ' kPa');
+                        if (detObj.temp_aire_c != null) chips.push('Temp. aire: ' + api.fmt(detObj.temp_aire_c, 1) + '°C');
+                        if (detObj.humedad_aire_pct != null) chips.push('Hum. aire: ' + api.fmt(detObj.humedad_aire_pct, 1) + '%');
+                        if (detObj.nivel_tanque_pct != null) chips.push('Tanque: ' + api.fmt(detObj.nivel_tanque_pct, 1) + '%');
+                        if (detObj.horas_hasta_riego != null) chips.push('Próx. riego: ' + api.fmt(detObj.horas_hasta_riego, 1) + ' h');
+                    }
+
+                    const tagsHtml = tags.length > 0
+                        ? tags.map((t) => '<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-mono font-bold text-[10px]">' + api.escapeHtml(t.replaceAll('_', ' ')) + '</span>').join('')
+                        : '';
+
+                    const chipsHtml = chips.length > 0
+                        ? '<div class="flex flex-wrap gap-1.5 pt-2 mt-2 border-t border-slate-100">' +
+                          chips.map((c) => '<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-mono text-[10px]">' + api.escapeHtml(c) + '</span>').join('') +
+                          '</div>'
+                        : '';
+
                     aiBody.innerHTML =
-                        '<div class="flex flex-wrap items-center gap-2 mb-1">' +
+                        '<div class="flex flex-wrap items-center gap-1.5 mb-2">' +
                         '<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px] uppercase">' + api.escapeHtml(item.tipo || 'Predicción') + '</span>' +
-                        '<span class="font-mono font-bold text-slate-800">Valor: ' + api.escapeHtml(item.valor != null ? item.valor : '--') + '</span>' +
+                        tagsHtml +
                         '</div>' +
-                        '<p class="text-slate-600">' + api.escapeHtml(detalle) + '</p>';
+                        '<p class="text-slate-700 leading-relaxed break-words">' + api.escapeHtml(texto) + '</p>' +
+                        chipsHtml;
                 }
             } else {
                 if (aiMeta) aiMeta.textContent = 'Sin registros';
