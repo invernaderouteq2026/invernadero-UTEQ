@@ -30,6 +30,89 @@ export const isDemo = !API_URL;
 const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 
 let authToken: string | null = null;
+let onUnauthorizedHandler: (() => void) | null = null;
+
+const EXPIRY_SKEW_MS = 10_000;
+const BASE64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+/**
+ * Decodifica una cadena Base64URL a texto ASCII/UTF-8 sin depender de `atob`
+ * ni de módulos nativos (compatible con Hermes en Android/iOS y Expo Web).
+ *
+ * @param {string} input Segmento codificado en Base64URL.
+ * @returns {string | null} Texto decodificado o null si es inválido.
+ */
+function decodeBase64Url(input: string): string | null {
+  try {
+    const clean = input.replace(/-/g, '+').replace(/_/g, '/').replace(/=+$/, '');
+    let output = '';
+    let buffer = 0;
+    let bits = 0;
+    for (let i = 0; i < clean.length; i += 1) {
+      const idx = BASE64_CHARS.indexOf(clean[i]);
+      if (idx === -1) return null;
+      buffer = (buffer << 6) | idx;
+      bits += 6;
+      if (bits >= 8) {
+        bits -= 8;
+        output += String.fromCharCode((buffer >> bits) & 0xff);
+      }
+    }
+    return output;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Extrae el timestamp de expiración (`exp * 1000`) de un token JWT.
+ *
+ * @param {string | null | undefined} token Token JWT.
+ * @returns {number | null} Marca de tiempo en ms o null si no tiene `exp`.
+ */
+export function getTokenExpMs(token: string | null | undefined): number | null {
+  if (!token || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  const decoded = decodeBase64Url(parts[1]);
+  if (!decoded) return null;
+  try {
+    const payload = JSON.parse(decoded) as { exp?: unknown };
+    return typeof payload.exp === 'number' && Number.isFinite(payload.exp) ? payload.exp * 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Indica si un token JWT ya expiró (con margen preventivo de 10 s).
+ *
+ * @param {string | null | undefined} token Token JWT.
+ * @param {number} [skewMs=10000] Margen de seguridad en ms.
+ * @returns {boolean}
+ */
+export function isTokenExpired(token: string | null | undefined, skewMs = EXPIRY_SKEW_MS): boolean {
+  const expMs = getTokenExpMs(token);
+  if (expMs === null) return false;
+  return Date.now() >= expMs - skewMs;
+}
+
+/**
+ * Registra el callback global (AuthContext) que cierra la sesión cuando el
+ * token caduca o el backend devuelve HTTP 401.
+ */
+export const setOnUnauthorized = (handler: (() => void) | null) => {
+  onUnauthorizedHandler = handler;
+};
+
+/**
+ * Limpia el token en memoria y notifica a AuthContext para volver a LoginScreen.
+ */
+export function notifyUnauthorized() {
+  if (!authToken) return;
+  authToken = null;
+  onUnauthorizedHandler?.();
+}
 
 export const setAuthToken = (token: string | null) => {
   authToken = token;
@@ -38,6 +121,14 @@ export const setAuthToken = (token: string | null) => {
 export const getAuthToken = () => authToken;
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const isAuthLogin = path === '/auth/login' || path.startsWith('/auth/login?');
+
+  // Si el JWT en memoria ya caducó, cerrar sesión antes de lanzar la petición.
+  if (!isAuthLogin && authToken && isTokenExpired(authToken)) {
+    notifyUnauthorized();
+    throw new Error('Sesión expirada. Inicia sesión nuevamente.');
+  }
+
   const res = await fetch(`${API_URL}${path}`, {
     ...init,
     headers: {
@@ -46,6 +137,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       ...(init?.headers ?? {}),
     },
   });
+
+  // Si el servidor rechaza el token con 401 fuera del login, cerrar sesión automáticamente.
+  if (res.status === 401 && !isAuthLogin) {
+    notifyUnauthorized();
+    throw new Error('Sesión expirada. Inicia sesión nuevamente.');
+  }
+
   if (!res.ok) throw new Error(`HTTP ${res.status} en ${path}`);
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
@@ -162,6 +260,11 @@ export async function exportSensorCsv(
     return { filename, csv: buildCsvFromDetail(fallbackDetail), source: 'local' };
   }
 
+  if (authToken && isTokenExpired(authToken)) {
+    notifyUnauthorized();
+    throw new Error('Sesión expirada. Inicia sesión nuevamente.');
+  }
+
   const path = `/mediciones/export?sensor=${encodeURIComponent(sensorId)}&rango=${encodeURIComponent(range)}`;
   const res = await fetch(`${API_URL}${path}`, {
     headers: {
@@ -169,6 +272,11 @@ export async function exportSensorCsv(
       ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
     },
   });
+
+  if (res.status === 401) {
+    notifyUnauthorized();
+    throw new Error('Sesión expirada. Inicia sesión nuevamente.');
+  }
 
   if (res.ok) {
     const csv = await res.text();

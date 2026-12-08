@@ -317,6 +317,16 @@ require_once __DIR__ . '/includes/header.php';
         const errorBox = document.getElementById('login-error-box');
         const submitBtn = document.getElementById('login-submit-btn');
 
+        // Mostrar aviso claro si el usuario fue redirigido por expiración de token JWT.
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('expired') === '1' && errorBox) {
+            errorBox.textContent = 'Tu sesión expiró por seguridad. Inicia sesión nuevamente.';
+            errorBox.classList.remove('hidden');
+            if (window.history && typeof window.history.replaceState === 'function') {
+                window.history.replaceState({}, document.title, window.location.pathname);
+            }
+        }
+
         if (loginForm) {
             loginForm.addEventListener('submit', async (event) => {
                 event.preventDefault();

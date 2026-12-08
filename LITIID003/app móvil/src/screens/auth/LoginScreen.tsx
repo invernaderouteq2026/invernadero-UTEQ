@@ -14,7 +14,7 @@ import { colors, ms, radius, spacing, typography } from '../../theme';
  * (el Perfil tiene "Cerrar sesión universitaria").
  */
 export function LoginScreen() {
-  const { login } = useAuth();
+  const { login, sessionMessage, clearSessionMessage } = useAuth();
   const { contentMaxWidth, gutter } = useResponsive();
   const [email, setEmail] = useState(isDemo ? 'sofia.rodriguez@universidad.edu.mx' : '');
   const [password, setPassword] = useState(isDemo ? 'demo1234' : '');
@@ -28,6 +28,7 @@ export function LoginScreen() {
       return;
     }
     setError(null);
+    clearSessionMessage();
     setLoading(true);
     try {
       await login(email.trim(), password);
@@ -90,7 +91,9 @@ export function LoginScreen() {
                 </Pressable>
               </View>
 
-              {error && <InfoNote tone="danger" icon="alert-circle-outline" text={error} />}
+              {(error || sessionMessage) && (
+                <InfoNote tone="danger" icon="alert-circle-outline" text={error ?? sessionMessage ?? ''} />
+              )}
 
               <Button label="Entrar" icon="login" size="lg" loading={loading} onPress={submit} />
             </Card>

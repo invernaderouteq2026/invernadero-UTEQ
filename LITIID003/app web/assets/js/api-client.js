@@ -16,6 +16,117 @@
         MODE: 'agropulse_mode'
     };
 
+    const EXPIRY_SKEW_MS = 10000;
+    const MAX_TIMEOUT_MS = 2147483647;
+    let expiryTimerId = null;
+    let isHandlingExpiry = false;
+
+    /**
+     * Indica si la ruta actual corresponde a la pantalla de inicio de sesión.
+     *
+     * @returns {boolean}
+     */
+    function isLoginPage() {
+        try {
+            const path = (global.location && global.location.pathname) ? global.location.pathname.toLowerCase() : '';
+            return path === '' || path === '/' || path.endsWith('/index.php') || path.endsWith('/login.php') || path === 'index.php' || path === 'login.php';
+        } catch (_err) {
+            return false;
+        }
+    }
+
+    /**
+     * Decodifica el claim `exp` de un JWT (Base64URL) y devuelve su marca de
+     * tiempo en milisegundos, o null si el token no es un JWT con `exp`.
+     *
+     * @param {string|null|undefined} token Token JWT.
+     * @returns {number|null} Timestamp de expiración en milisegundos.
+     */
+    function getTokenExpMs(token) {
+        if (!token || typeof token !== 'string') return null;
+        const parts = token.split('.');
+        if (parts.length !== 3) return null;
+        try {
+            let base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+            while (base64.length % 4 !== 0) base64 += '=';
+            const decoded = global.atob ? global.atob(base64) : null;
+            if (!decoded) return null;
+            const payload = JSON.parse(decoded);
+            if (!payload || typeof payload.exp !== 'number' || !Number.isFinite(payload.exp)) return null;
+            return payload.exp * 1000;
+        } catch (_err) {
+            return null;
+        }
+    }
+
+    /**
+     * Determina si un token JWT ya caducó (aplicando un margen preventivo).
+     *
+     * @param {string|null|undefined} token Token JWT.
+     * @param {number} [skewMs=10000] Margen de seguridad en milisegundos.
+     * @returns {boolean}
+     */
+    function isTokenExpired(token, skewMs) {
+        const expMs = getTokenExpMs(token);
+        if (expMs === null) return false;
+        const margin = typeof skewMs === 'number' ? skewMs : EXPIRY_SKEW_MS;
+        return Date.now() >= (expMs - margin);
+    }
+
+    /**
+     * Limpia el temporizador de expiración programado en memoria.
+     */
+    function clearExpiryTimer() {
+        if (expiryTimerId !== null) {
+            global.clearTimeout(expiryTimerId);
+            expiryTimerId = null;
+        }
+    }
+
+    /**
+     * Cierra la sesión al detectarse un token caducado o HTTP 401 y redirige
+     * una única vez a la pantalla de login con el indicador `?expired=1`.
+     */
+    function handleSessionExpired() {
+        clearSession();
+        if (isLoginPage() || isHandlingExpiry) return;
+        isHandlingExpiry = true;
+        try {
+            global.location.href = 'index.php?expired=1';
+        } catch (_err) {
+            isHandlingExpiry = false;
+        }
+    }
+
+    /**
+     * Verifica la vigencia de la sesión actual y programa un cierre automático
+     * exacto en cuanto el JWT llegue a su fecha `exp`.
+     */
+    function scheduleSessionExpiryCheck() {
+        clearExpiryTimer();
+        const session = getSession();
+        if (!session || !session.token) return;
+
+        const expMs = getTokenExpMs(session.token);
+        if (expMs === null) return;
+
+        const remainingMs = expMs - Date.now() - EXPIRY_SKEW_MS;
+        if (remainingMs <= 0) {
+            handleSessionExpired();
+            return;
+        }
+
+        // Acotar el delay al límite de 32 bits de setTimeout y re-evaluar al vencer.
+        const delay = Math.min(remainingMs, MAX_TIMEOUT_MS);
+        expiryTimerId = global.setTimeout(() => {
+            if (isTokenExpired(session.token)) {
+                handleSessionExpired();
+            } else {
+                scheduleSessionExpiryCheck();
+            }
+        }, delay);
+    }
+
     function normalizeUrl(url) {
         if (!url || typeof url !== 'string') return '';
         return url.trim().replace(/\/+$/, '');
@@ -64,9 +175,12 @@
         try {
             if (!user || typeof user !== 'object') {
                 global.localStorage.removeItem(STORAGE_KEYS.SESSION);
+                clearExpiryTimer();
                 return null;
             }
             global.localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(user));
+            isHandlingExpiry = false;
+            scheduleSessionExpiryCheck();
             return user;
         } catch (_err) {
             return null;
@@ -74,6 +188,7 @@
     }
 
     function clearSession() {
+        clearExpiryTimer();
         try {
             global.localStorage.removeItem(STORAGE_KEYS.SESSION);
         } catch (_err) {
@@ -127,9 +242,20 @@
         const url = baseUrl + normalizedPath;
 
         const headers = Object.assign({}, opts.headers || {});
+        const isAuthLogin = normalizedPath === '/auth/login' || normalizedPath.startsWith('/auth/login?');
         const session = getSession();
-        if (session && session.token && !headers.Authorization && !headers.authorization) {
-            headers.Authorization = 'Bearer ' + session.token;
+
+        // Si el usuario tenía sesión con JWT vencido, cerrar sesión antes de enviar la petición.
+        if (!isAuthLogin && session && session.token) {
+            if (isTokenExpired(session.token)) {
+                handleSessionExpired();
+                const expErr = new Error('Sesión expirada. Inicia sesión nuevamente.');
+                expErr.status = 401;
+                throw expErr;
+            }
+            if (!headers.Authorization && !headers.authorization) {
+                headers.Authorization = 'Bearer ' + session.token;
+            }
         }
 
         if (opts.body !== undefined && opts.body !== null && !(opts.body instanceof FormData)) {
@@ -144,6 +270,14 @@
         opts.headers = headers;
 
         const response = await global.fetch(url, opts);
+
+        // Si el servidor rechaza el token con HTTP 401 fuera del login, cerrar sesión automáticamente.
+        if (response.status === 401 && !isAuthLogin && session && session.token) {
+            handleSessionExpired();
+            const unauthErr = new Error('Sesión expirada. Inicia sesión nuevamente.');
+            unauthErr.status = 401;
+            throw unauthErr;
+        }
 
         if (response.status === 204) {
             return null;
@@ -189,12 +323,28 @@
         return payload;
     }
 
+    // Verificar vigencia del token al cargar el script y al regresar a la pestaña.
+    scheduleSessionExpiryCheck();
+    if (typeof global.addEventListener === 'function') {
+        global.addEventListener('focus', scheduleSessionExpiryCheck);
+    }
+    if (global.document && typeof global.document.addEventListener === 'function') {
+        global.document.addEventListener('visibilitychange', () => {
+            if (!global.document.hidden) {
+                scheduleSessionExpiryCheck();
+            }
+        });
+    }
+
     global.AgroPulseAPI = {
         getBaseUrl: getBaseUrl,
         setBaseUrl: setBaseUrl,
         getSession: getSession,
         setSession: setSession,
         clearSession: clearSession,
+        getTokenExpMs: getTokenExpMs,
+        isTokenExpired: isTokenExpired,
+        handleSessionExpired: handleSessionExpired,
         getMode: getMode,
         setMode: setMode,
         escapeHtml: escapeHtml,

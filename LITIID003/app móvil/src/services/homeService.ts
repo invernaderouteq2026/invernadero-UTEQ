@@ -1,5 +1,5 @@
 import { mockHome, mockSeries } from '../data/mockHome';
-import { getAuthToken } from './api';
+import { getAuthToken, isTokenExpired, notifyUnauthorized } from './api';
 import type { Actuator, ActuatorsOverview } from '../types/actuators';
 import type { ChartRange, ChartSeries, ChartVariable, HomeData } from '../types/home';
 import type { NetworkStatus } from '../types/network';
@@ -16,9 +16,17 @@ const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
 async function get<T>(path: string): Promise<T> {
   const token = getAuthToken();
+  if (token && isTokenExpired(token)) {
+    notifyUnauthorized();
+    throw new Error('Sesión expirada. Inicia sesión nuevamente.');
+  }
   const res = await fetch(`${API_URL}${path}`, {
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,
   });
+  if (res.status === 401) {
+    notifyUnauthorized();
+    throw new Error('Sesión expirada. Inicia sesión nuevamente.');
+  }
   if (!res.ok) throw new Error(`HTTP ${res.status} en ${path}`);
   return res.json() as Promise<T>;
 }
@@ -123,6 +131,10 @@ export async function fetchSeries(variable: ChartVariable, range: ChartRange): P
 export async function toggleManualIrrigation(active: boolean): Promise<void> {
   if (!API_URL) return;
   const token = getAuthToken();
+  if (token && isTokenExpired(token)) {
+    notifyUnauthorized();
+    throw new Error('Sesión expirada. Inicia sesión nuevamente.');
+  }
   const res = await fetch(`${API_URL}/actuadores/riego-manual`, {
     method: 'POST',
     headers: {
@@ -131,5 +143,9 @@ export async function toggleManualIrrigation(active: boolean): Promise<void> {
     },
     body: JSON.stringify({ activo: active }),
   });
+  if (res.status === 401) {
+    notifyUnauthorized();
+    throw new Error('Sesión expirada. Inicia sesión nuevamente.');
+  }
   if (!res.ok) throw new Error(`HTTP ${res.status} en /actuadores/riego-manual`);
 }
