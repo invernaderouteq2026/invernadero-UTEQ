@@ -57,7 +57,11 @@ export function rutasWeb({ datos, ahora }) {
   });
 
   r.get('/audit/logs', async (req, res) => {
-    const { device_id: device, severity = 'all', page = '1', per_page: pp = '50', from, to } = req.query;
+    const { device_id: rawDevice, severity = 'all', page = '1', per_page: pp = '50', from: rawFrom, to: rawTo } = req.query;
+    // Tratar cadenas vacías (?device_id=&from=&to=) como parámetros omitidos.
+    const device = typeof rawDevice === 'string' && rawDevice.trim() === '' ? undefined : rawDevice;
+    const from = typeof rawFrom === 'string' && rawFrom.trim() === '' ? undefined : rawFrom;
+    const to = typeof rawTo === 'string' && rawTo.trim() === '' ? undefined : rawTo;
     // severity admite varios separados por coma (p. ej. manual,auto,alert) para no ahogarse en telemetría.
     const tipos = typeof severity === 'string' ? severity.split(',') : [];
     if (!tipos.length || !tipos.every((t) => SEVERIDADES.includes(t))) throw new ErrorApi(400, `severity debe ser: ${SEVERIDADES.join(', ')} (separados por coma)`);

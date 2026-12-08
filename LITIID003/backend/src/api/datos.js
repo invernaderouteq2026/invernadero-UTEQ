@@ -55,6 +55,49 @@ export function filtrosBitacora(s, { device, tipos, desde, hasta, pagina, porPag
   return s.order('ocurrido_en', { ascending: false }).range(inicio, inicio + porPagina - 1);
 }
 
+/**
+ * Aplica filtros sobre inv.medicion aprovechando los índices
+ * ix_medicion_sensor_var_t (sensor_id, variable_id, tomado_en DESC) y
+ * ix_medicion_t_brin (tomado_en) para consultas históricas por sensor.
+ *
+ * @param {object} s Query builder de supabase-js sobre inv.medicion.
+ * @param {object} opts Parámetros de filtrado y paginación.
+ * @returns {object} Query builder configurado.
+ */
+export function filtrosMedicion(s, { sensorId, variableId, excludeSensorId, desde, hasta, pagina, porPagina }) {
+  if (sensorId != null) s = s.eq('sensor_id', sensorId);
+  if (variableId != null) s = s.eq('variable_id', variableId);
+  if (sensorId == null && excludeSensorId != null) s = s.neq('sensor_id', excludeSensorId);
+  if (desde !== undefined) s = s.gte('tomado_en', iso(desde));
+  if (hasta !== undefined) s = s.lt('tomado_en', iso(hasta));
+  const inicio = (pagina - 1) * porPagina;
+  return s.order('tomado_en', { ascending: false }).order('id', { ascending: false }).range(inicio, inicio + porPagina - 1);
+}
+
+/**
+ * Formatea una fila de inv.medicion al esquema de v_bitacora para mostrar
+ * lecturas reales de cada sensor (SENS-*) en Histórico & Reportes.
+ *
+ * @param {object} m Fila de inv.medicion.
+ * @param {object|undefined} meta Metadatos del sensor/variable desde v_ultima_medicion.
+ * @returns {object} Fila compatible con filaBitacora().
+ */
+export function medicionABitacora(m, meta) {
+  const codigo = meta?.codigo ?? `SENSOR-${m.sensor_id}`;
+  const nombre = meta?.variable_nombre ?? meta?.variable ?? 'Medición';
+  const zona = meta?.zona ? ` (${meta.zona})` : '';
+  const unidad = meta?.unidad ? ` ${meta.unidad}` : '';
+  const valorTxt = m.valor != null ? `${Number(m.valor)}${unidad}` : 'Sin lectura';
+  return {
+    ocurrido_en: m.tomado_en,
+    tipo: 'telemetry',
+    dispositivo: codigo,
+    detalle: `${nombre}${zona}: ${valorTxt}`,
+    disparador: 'ESP32',
+    estado: m.estado || (m.valido ? 'OK' : 'ERROR_HW'),
+  };
+}
+
 export function crearDatos() {
   return {
     async login(email, password) {
@@ -153,7 +196,55 @@ export function crearDatos() {
       q(ctx, (c) => c.from('actividad').update({ estado }).eq('id', id).select('id').maybeSingle()),
 
     async bitacora(ctx, filtros) {
-      const r = await q(ctx, (c) => filtrosBitacora(c.from('v_bitacora').select('*', { count: 'exact' }), filtros), true);
+      const { device, tipos, desde, hasta, pagina, porPagina } = filtros;
+      const incluyeTelemetria = !tipos || tipos.includes('telemetry');
+      const esSensor = typeof device === 'string' && device.startsWith('SENS-');
+      const consultarMediciones = incluyeTelemetria && (!device || esSensor);
+
+      // Para carga inicial (Todos/Telemetría) o filtrado por sensor SENS-*, leer
+      // directamente inv.medicion para mostrar los valores reales de cada sensor.
+      if (consultarMediciones) {
+        const catalogo = await q(ctx, (c) => c.from('v_ultima_medicion').select('codigo,sensor_id,variable_id,variable,variable_nombre,unidad,zona'));
+        const porCodigo = new Map();
+        const porPar = new Map();
+        for (const row of catalogo) {
+          porCodigo.set(row.codigo, row);
+          porPar.set(`${row.sensor_id}:${row.variable_id}`, row);
+        }
+
+        const oculto = porCodigo.get('SENS-TEMP-S01');
+        let sensorId = null;
+        let variableId = null;
+        if (esSensor) {
+          const meta = porCodigo.get(device);
+          if (!meta || device === 'SENS-TEMP-S01') return { filas: [], total: 0 };
+          sensorId = meta.sensor_id;
+          variableId = meta.variable_id;
+        }
+
+        const r = await q(
+          ctx,
+          (c) =>
+            filtrosMedicion(
+              c.from('medicion').select('id,tomado_en,sensor_id,variable_id,valor,estado,valido', { count: 'exact' }),
+              { sensorId, variableId, excludeSensorId: oculto?.sensor_id ?? null, desde, hasta, pagina, porPagina },
+            ),
+          true,
+        );
+        const filas = (r.data ?? []).map((m) => medicionABitacora(m, porPar.get(`${m.sensor_id}:${m.variable_id}`)));
+        return { filas, total: r.count ?? filas.length };
+      }
+
+      // Para comandos manuales/automáticos, alertas o nodo/actuador, consultar v_bitacora.
+      const r = await q(
+        ctx,
+        (c) => {
+          let qb = c.from('v_bitacora').select('*', { count: 'exact' });
+          if (!device) qb = qb.neq('dispositivo', 'SENS-TEMP-S01');
+          return filtrosBitacora(qb, filtros);
+        },
+        true,
+      );
       return { filas: r.data, total: r.count ?? r.data.length };
     },
   };

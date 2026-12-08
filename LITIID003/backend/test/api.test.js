@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 const CLAVE = randomUUID();
 import { crearApp } from '../src/api/app.js';
 import { ErrorApi, bandaConfort, comandoDeMovil, cuando, etiquetasX, hora12, puntoRocio, relativo, telemetriaWeb, vpd, medicionesActual, actividadDeBorrador, resumenActuadores } from '../src/api/formato.js';
-import { aError, filtrosBitacora } from '../src/api/datos.js';
+import { aError, filtrosBitacora, filtrosMedicion, medicionABitacora } from '../src/api/datos.js';
 
 const AHORA = new Date('2026-11-17T18:00:00Z'); // 12:00 en Ciudad de México
 const hace = (s) => new Date(AHORA - s * 1000).toISOString();
@@ -405,6 +405,13 @@ describe('contrato web /api/v1', () => {
     assert.deepEqual(llamadas[0][1], {
       device: undefined, tipos: ['manual', 'auto', 'alert'], desde: Date.parse('2026-11-17T00:00:00Z'), hasta: Date.parse('2026-11-18T00:00:00Z'), pagina: 1, porPagina: 50,
     });
+    // Parámetros vacíos (?device_id=&from=&to=) deben tratarse como omitidos y no arrojar 400.
+    llamadas.length = 0;
+    const vacios = await pedir('GET', '/api/v1/audit/logs?device_id=&severity=all&from=&to=&page=1&per_page=50');
+    assert.equal(vacios.status, 200);
+    assert.deepEqual(llamadas[0][1], {
+      device: undefined, tipos: undefined, desde: undefined, hasta: undefined, pagina: 1, porPagina: 50,
+    });
     for (const q of ['severity=x', 'severity=manual,x', 'severity=', 'page=0', 'per_page=abc', 'page=1.5', 'from=ayer', 'from=2026-11-18&to=2026-11-17'])
       assert.equal((await pedir('GET', '/api/v1/audit/logs?' + q)).status, 400, q);
   });
@@ -501,6 +508,23 @@ describe('formato', () => {
     pasos.length = 0;
     filtrosBitacora(builder, { pagina: 1, porPagina: 50 }); // sin filtros: solo orden y página
     assert.deepEqual(pasos.map((p) => p[0]), ['order', 'range']);
+
+    // Consultas por sensor sobre inv.medicion usan índice (sensor_id, variable_id, tomado_en DESC).
+    pasos.length = 0;
+    filtrosMedicion(builder, { sensorId: 5, variableId: 7, excludeSensorId: 4, desde: Date.parse('2026-12-07T00:00:00Z'), hasta: Date.parse('2026-12-08T00:00:00Z'), pagina: 1, porPagina: 50 });
+    assert.deepEqual(pasos, [
+      ['eq', 'sensor_id', 5], ['eq', 'variable_id', 7],
+      ['gte', 'tomado_en', '2026-12-07T00:00:00.000Z'], ['lt', 'tomado_en', '2026-12-08T00:00:00.000Z'],
+      ['order', 'tomado_en', { ascending: false }], ['order', 'id', { ascending: false }], ['range', 0, 49],
+    ]);
+
+    const filaMed = medicionABitacora(
+      { tomado_en: '2026-12-07T18:00:00Z', sensor_id: 5, variable_id: 7, valor: 58.4, estado: 'OPTIMO', valido: true },
+      { codigo: 'SENS-SOIL-01', variable_nombre: 'Humedad del sustrato', unidad: '%', zona: 'Zona 1' },
+    );
+    assert.equal(filaMed.dispositivo, 'SENS-SOIL-01');
+    assert.equal(filaMed.detalle, 'Humedad del sustrato (Zona 1): 58.4 %');
+    assert.equal(filaMed.estado, 'OPTIMO');
   });
 
   test('errores de PostgREST: parámetros -> 400, configuración -> 500 con causa para el log', () => {

@@ -230,6 +230,43 @@ require_once __DIR__ . '/includes/header.php';
     let currentAuditRows = [];
     let currentTotalRows = 0;
 
+    /**
+     * Formatea un timestamp ISO a fecha y hora local legible (es-MX).
+     *
+     * @param {string} isoStr Fecha en formato ISO 8601.
+     * @returns {string} Fecha y hora legible para la tabla.
+     */
+    function formatAuditTimestamp(isoStr) {
+        if (!isoStr) return '--';
+        const d = new Date(isoStr);
+        if (Number.isNaN(d.getTime())) return String(isoStr);
+        return d.toLocaleString('es-MX', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit'
+        });
+    }
+
+    /**
+     * Convierte una fecha de input[type=date] (YYYY-MM-DD) a límite ISO 8601 en
+     * hora local. Para el límite superior ("Hasta") suma 1 día completo (exclusivo)
+     * permitiendo consultar el mismo día en "Desde" y "Hasta".
+     *
+     * @param {string} dateStr Fecha YYYY-MM-DD.
+     * @param {boolean} endExclusive Si es true, devuelve inicio del día siguiente.
+     * @returns {string|null} Fecha ISO 8601 o null si está vacía o es inválida.
+     */
+    function dateInputToIso(dateStr, endExclusive) {
+        if (!dateStr) return null;
+        const d = new Date(dateStr + 'T00:00:00');
+        if (Number.isNaN(d.getTime())) return null;
+        if (endExclusive) d.setDate(d.getDate() + 1);
+        return d.toISOString();
+    }
+
     function renderAuditRows(rows) {
         const api = window.AgroPulseAPI;
         const tbody = document.getElementById('audit-tbody');
@@ -256,30 +293,39 @@ require_once __DIR__ . '/includes/header.php';
             return;
         }
 
+        const evtMeta = {
+            telemetry: { label: 'Telemetría', cls: 'bg-cyan-50 text-cyan-800' },
+            manual: { label: 'Manual', cls: 'bg-indigo-50 text-indigo-800' },
+            auto: { label: 'Regla Auto', cls: 'bg-emerald-50 text-emerald-800' },
+            alert: { label: 'Alerta', cls: 'bg-amber-50 text-amber-800' }
+        };
+
         tbody.innerHTML = filtered.map((row) => {
-            const ts = api.escapeHtml(row.timestamp || '--');
+            const ts = api.escapeHtml(formatAuditTimestamp(row.timestamp));
             const dev = api.escapeHtml(row.device || '--');
-            const evt = api.escapeHtml(row.event_type || '--');
+            const lowerEvt = String(row.event_type || '').toLowerCase();
+            const evtInfo = evtMeta[lowerEvt] || { label: row.event_type || '--', cls: 'bg-slate-100 text-slate-700' };
             const val = api.escapeHtml(row.parameter_value || '--');
             const trig = api.escapeHtml(row.trigger || '--');
             const state = api.escapeHtml(row.state || '--');
 
             const lowerState = String(row.state || '').toLowerCase();
-            const lowerEvt = String(row.event_type || '').toLowerCase();
             let badgeClass = 'bg-slate-100 text-slate-700';
-            if (lowerState.includes('error') || lowerState.includes('crit') || lowerEvt.includes('alert')) {
+            if (lowerState.includes('error') || lowerState.includes('crit') || lowerState.includes('peligro') || lowerState.includes('fall')) {
+                badgeClass = 'bg-rose-100 text-rose-800';
+            } else if (lowerState.includes('alerta') || lowerState.includes('riego') || lowerState.includes('sombra') || lowerState.includes('sol_directo') || lowerEvt.includes('alert')) {
                 badgeClass = 'bg-amber-100 text-amber-800';
-            } else if (lowerState.includes('ok') || lowerState.includes('normal') || lowerState.includes('activo')) {
+            } else if (lowerState.includes('ok') || lowerState.includes('optimo') || lowerState.includes('normal') || lowerState.includes('seguro') || lowerState.includes('adecuada') || lowerState.includes('confirmado') || lowerState.includes('activo')) {
                 badgeClass = 'bg-emerald-100 text-emerald-800';
             }
 
             return '<tr class="hover:bg-slate-50 transition-colors">' +
-                '<td class="py-3 px-3 font-bold text-slate-800">' + ts + '</td>' +
-                '<td class="py-3 px-3 font-sans font-bold text-slate-800">' + dev + '</td>' +
-                '<td class="py-3 px-3"><span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-700">' + evt + '</span></td>' +
+                '<td class="py-3 px-3 font-bold text-slate-800 whitespace-nowrap">' + ts + '</td>' +
+                '<td class="py-3 px-3 font-sans font-bold text-slate-800 whitespace-nowrap">' + dev + '</td>' +
+                '<td class="py-3 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded text-[10px] font-semibold ' + evtInfo.cls + '">' + api.escapeHtml(evtInfo.label) + '</span></td>' +
                 '<td class="py-3 px-3 text-slate-700">' + val + '</td>' +
                 '<td class="py-3 px-3 text-slate-600">' + trig + '</td>' +
-                '<td class="py-3 px-3 text-right font-sans"><span class="px-2 py-0.5 text-[10px] font-bold rounded ' + badgeClass + '">' + state + '</span></td>' +
+                '<td class="py-3 px-3 text-right font-sans whitespace-nowrap"><span class="px-2 py-0.5 text-[10px] font-bold rounded ' + badgeClass + '">' + state + '</span></td>' +
                 '</tr>';
         }).join('');
     }
@@ -287,21 +333,57 @@ require_once __DIR__ . '/includes/header.php';
     async function fetchAuditLogs() {
         const api = window.AgroPulseAPI;
         const tbody = document.getElementById('audit-tbody');
-        const device = document.getElementById('filter-device').value;
-        const from = document.getElementById('filter-from').value;
-        const to = document.getElementById('filter-to').value;
+        const device = (document.getElementById('filter-device').value || '').trim();
+        const fromRaw = (document.getElementById('filter-from').value || '').trim();
+        const toRaw = (document.getElementById('filter-to').value || '').trim();
 
         document.getElementById('kpi-severity').textContent = currentSeverity;
         document.getElementById('kpi-device').textContent = device || 'Todos';
 
+        if (fromRaw && toRaw && fromRaw > toRaw) {
+            showNotification('La fecha "Desde" no puede ser posterior a "Hasta".', 'warning');
+            return;
+        }
+
+        // Modo Demo: genera muestra local filtrable para pruebas sin backend.
+        if (api.getMode() === 'demo') {
+            const nowIso = new Date().toISOString();
+            const demoRows = [
+                { timestamp: nowIso, device: 'SENS-ENV-01', event_type: 'telemetry', parameter_value: 'Temperatura del aire: 24.2 °C', trigger: 'ESP32', state: 'OK' },
+                { timestamp: nowIso, device: 'SENS-HUM-01', event_type: 'telemetry', parameter_value: 'Humedad relativa del aire: 62 %', trigger: 'ESP32', state: 'OK' },
+                { timestamp: nowIso, device: 'SENS-LUX-01', event_type: 'telemetry', parameter_value: 'Iluminancia: 14500 lx', trigger: 'ESP32', state: 'ILUMINACION_ADECUADA' },
+                { timestamp: nowIso, device: 'SENS-SOIL-01', event_type: 'telemetry', parameter_value: 'Humedad del sustrato (Zona 1): 58.2 %', trigger: 'ESP32', state: 'OPTIMO' },
+                { timestamp: nowIso, device: 'SENS-SOIL-02', event_type: 'telemetry', parameter_value: 'Humedad del sustrato (Zona 2): 54.0 %', trigger: 'ESP32', state: 'OPTIMO' },
+                { timestamp: nowIso, device: 'SENS-SOIL-03', event_type: 'telemetry', parameter_value: 'Humedad del sustrato (Zona 3): 61.5 %', trigger: 'ESP32', state: 'OPTIMO' },
+                { timestamp: nowIso, device: 'SENS-TANK-01', event_type: 'telemetry', parameter_value: 'Nivel de llenado del tanque (Tanque principal): 78 %', trigger: 'ESP32', state: 'NIVEL_SEGURO' },
+                { timestamp: nowIso, device: 'SENS-DIST-01', event_type: 'telemetry', parameter_value: 'Distancia sensor–superficie agua (Tanque principal): 12.7 cm', trigger: 'ESP32', state: 'NIVEL_SEGURO' },
+                { timestamp: nowIso, device: 'bomba_riego', event_type: 'manual', parameter_value: 'ENCENDER por 300 s · Comando desde la web', trigger: 'Operador', state: 'CONFIRMADO' }
+            ].filter((r) => (!device || r.device === device) && (currentSeverity === 'all' || r.event_type === currentSeverity));
+
+            currentAuditRows = demoRows;
+            currentTotalRows = demoRows.length;
+            document.getElementById('kpi-total-events').textContent = String(currentTotalRows);
+            document.getElementById('kpi-page-events').textContent = String(currentAuditRows.length);
+            document.getElementById('audit-summary-label').textContent = 'Modo Demo • ' + currentAuditRows.length + ' registros';
+            document.getElementById('audit-pagination-info').textContent = 'Página 1 de 1 • ' + perPage + ' por página';
+            document.getElementById('audit-page-label').textContent = '1';
+            document.getElementById('btn-prev-page').disabled = true;
+            document.getElementById('btn-next-page').disabled = true;
+            renderAuditRows(currentAuditRows);
+            return;
+        }
+
+        // Enviar únicamente los filtros activos (evita from="" -> 400 ISO 8601).
         const params = new URLSearchParams({
-            device_id: device || '',
             severity: currentSeverity || 'all',
-            from: from || '',
-            to: to || '',
             page: String(currentPage),
             per_page: String(perPage)
         });
+        if (device) params.set('device_id', device);
+        const fromIso = dateInputToIso(fromRaw, false);
+        const toIso = dateInputToIso(toRaw, true);
+        if (fromIso) params.set('from', fromIso);
+        if (toIso) params.set('to', toIso);
 
         try {
             const res = await api.request('/api/v1/audit/logs?' + params.toString());
@@ -324,6 +406,10 @@ require_once __DIR__ . '/includes/header.php';
             renderAuditRows(currentAuditRows);
         } catch (err) {
             currentAuditRows = [];
+            currentTotalRows = 0;
+            document.getElementById('kpi-total-events').textContent = '0';
+            document.getElementById('kpi-page-events').textContent = '0';
+            document.getElementById('audit-summary-label').textContent = 'Error en consulta';
             if (tbody) {
                 tbody.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-rose-600">' + api.escapeHtml((err && err.message) || 'Error al consultar /api/v1/audit/logs') + '</td></tr>';
             }
